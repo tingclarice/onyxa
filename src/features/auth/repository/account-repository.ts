@@ -55,16 +55,60 @@ export async function saveAccountProfileImage(
 
 /** Throws AccountExistsError when the email is already registered. */
 export async function createAccount(
-  account: { email: string; name: string; passwordHash: string },
+  account: { id?: string; email: string; name: string; passwordHash?: string },
   db: DatabaseClient = getPrisma(),
 ): Promise<AuthUser> {
   try {
-    return await db.user.create({ data: account, select: publicUserColumns });
+    return await db.user.create({
+      data: {
+        id: account.id,
+        email: account.email,
+        name: account.name,
+        passwordHash: account.passwordHash ?? "",
+      },
+      select: publicUserColumns,
+    });
   } catch (error) {
     const isDuplicateEmail =
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002";
     if (isDuplicateEmail) throw new AccountExistsError();
+    throw error;
+  }
+}
+
+/** Ensures a matching profile row exists in the database for a Supabase authenticated user. */
+export async function ensureUserProfile(
+  user: { id: string; email: string; name: string },
+  db: DatabaseClient = getPrisma(),
+): Promise<AuthUser> {
+  const existing = await db.user.findUnique({
+    where: { id: user.id },
+    select: publicUserColumns,
+  });
+  if (existing) return existing;
+
+  try {
+    return await db.user.create({
+      data: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        passwordHash: "",
+      },
+      select: publicUserColumns,
+    });
+  } catch (error) {
+    const isDuplicateEmail =
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002";
+    if (isDuplicateEmail) {
+      const byEmail = await db.user.findUnique({
+        where: { email: user.email },
+        select: publicUserColumns,
+      });
+      if (byEmail) return byEmail;
+    }
     throw error;
   }
 }

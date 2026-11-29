@@ -6,6 +6,7 @@ import {
 } from "../core/login-lockout-rules";
 import {
   createAccount,
+  ensureUserProfile,
   findAccountByEmail,
   findUserById,
   saveLoginAttempt,
@@ -87,4 +88,16 @@ export async function loginWithPassword(
 
 export async function getUserById(id: string): Promise<AuthUser | null> {
   return findUserById(id);
+}
+
+export async function syncUserProfile(user: {
+  id: string;
+  email: string;
+  name?: string | null;
+}): Promise<AuthUser> {
+  return ensureUserProfile({
+    id: user.id,
+    email: normalizeEmail(user.email),
+    name: user.name || user.email.split("@")[0] || "User",
+  });
 }

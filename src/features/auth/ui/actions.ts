@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ACTIVE_BUSINESS_COOKIE } from "@/lib/session-cookies";
 import { createAuthSchema, type AuthResult } from "../types/auth";
-import { registerAccount } from "../services/account-service";
-import { signIn, signOut } from "./authjs";
+import { syncUserProfile } from "../services/account-service";
+import { createClient } from "@/lib/supabase/server";
 import { toAuthErrorResult } from "./auth-error-messages";
 
 const SUCCESS: AuthResult = {
@@ -17,8 +17,25 @@ const SUCCESS: AuthResult = {
 export async function loginAction(input: unknown): Promise<AuthResult> {
   try {
     const credentials = createAuthSchema("login").parse(input);
-    // Auth.js calls loginWithPassword() (see authjs.ts) and sets the session cookie.
-    await startSession(credentials);
+    const supabase = await createClient();
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: credentials.email,
+      password: credentials.password,
+    });
+
+    if (error || !data.user) {
+      throw error ?? new Error("invalid_credentials");
+    }
+
+    // Ensure matching public.User record exists
+    await syncUserProfile({
+      id: data.user.id,
+      email: data.user.email ?? credentials.email,
+      name:
+        (data.user.user_metadata?.name as string | undefined) ??
+        (data.user.user_metadata?.full_name as string | undefined),
+    });
   } catch (error) {
     return toAuthErrorResult(error);
   }
@@ -30,8 +47,39 @@ export async function loginAction(input: unknown): Promise<AuthResult> {
 export async function signupAction(input: unknown): Promise<AuthResult> {
   try {
     const credentials = createAuthSchema("signup").parse(input);
-    await registerAccount(credentials);
-    await startSession(credentials);
+    const supabase = await createClient();
+
+    const { data, error } = await supabase.auth.signUp({
+      email: credentials.email,
+      password: credentials.password,
+      options: {
+        data: {
+          name: credentials.name,
+        },
+      },
+    });
+
+    if (error) {
+      throw error;
+    }
+
+    if (!data.user) {
+      throw new Error("auth_unavailable");
+    }
+
+    await syncUserProfile({
+      id: data.user.id,
+      email: credentials.email,
+      name: credentials.name ?? "User",
+    });
+
+    if (!data.session) {
+      return {
+        status: "authenticated",
+        message:
+          "Pendaftaran berhasil. Silakan cek email Anda untuk konfirmasi.",
+      };
+    }
   } catch (error) {
     return toAuthErrorResult(error);
   }
@@ -42,26 +90,15 @@ export async function signupAction(input: unknown): Promise<AuthResult> {
 
 export async function signOutAction(): Promise<AuthResult> {
   try {
-    const response: unknown = await signOut({ redirect: false });
-    if (!response) throw new Error("signout_failed");
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
   } catch (error) {
     return toAuthErrorResult(error);
   }
 
   await forgetPreviouslySelectedBusiness();
   redirect("/masuk");
-}
-
-// ---- helpers used only by the actions above ----
-
-async function startSession(credentials: { email: string; password: string }) {
-  const response: unknown = await signIn("credentials", {
-    email: credentials.email,
-    password: credentials.password,
-    redirect: false,
-    redirectTo: "/beranda",
-  });
-  if (typeof response !== "string") throw new Error("missing_session");
 }
 
 /** A new login must not reuse the business picked by a previous account. */
