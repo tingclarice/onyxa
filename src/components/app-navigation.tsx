@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils";
 
 const navigationItems = [
   { href: "/beranda", label: "Beranda", icon: LayoutDashboard },
-  { href: "/scan", label: "Scan", icon: ScanLine },
   { href: "/transaksi", label: "Transaksi", icon: ClipboardList },
   { href: "/pemasukan", label: "Pemasukan", icon: Wallet },
   { href: "/barang", label: "Barang", icon: Package },
@@ -36,7 +35,7 @@ export function AppNavigation({
     <>
       <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar md:flex md:flex-col">
         <Link
-          href={isOwner ? "/beranda" : "/scan"}
+          href={isOwner ? "/beranda" : "/transaksi"}
           className="flex h-20 items-center gap-3 border-b border-sidebar-border px-6 text-xl font-bold tracking-tight"
         >
           <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">

@@ -3,6 +3,8 @@ import { mock, test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+mock.module("server-only", {});
+
 const redirect = () => { throw new Error("redirect:/scan"); };
 mock.module("next/navigation", { namedExports: { redirect, notFound: () => { throw new Error("404"); }, usePathname: () => "/scan", useRouter: () => ({}) } });
 mock.module("@/features/business-management/server", { namedExports: {
@@ -22,6 +24,7 @@ test("staff navigation and direct routes enforce dashboard and item restrictions
   const nav = renderToStaticMarkup(createElement(AppNavigation, { isOwner: false }));
   assert.ok(!nav.includes('href="/beranda"'));
   assert.ok(nav.includes('href="/pemasukan"') && nav.includes('href="/transaksi"'));
+  assert.ok(!nav.includes('href="/scan"'));
   const home = await import("@/app/(authenticated)/beranda/page");
   await assert.rejects(home.default({ searchParams: Promise.resolve({ start: "2026-01-01", end: "2026-03-31" }), params: Promise.resolve({}) }), /redirect:\/scan/);
   const params = Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" });
