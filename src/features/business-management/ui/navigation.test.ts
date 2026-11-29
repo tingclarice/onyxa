@@ -104,5 +104,6 @@ test("navigation renders no desktop sidebar or mobile bar without a business", a
     createElement(AppNavigation, { businessReady: true }),
   );
   assert.match(html, /Navigasi utama/);
-  assert.match(html, /href="\/scan"/);
+  assert.match(html, /href="\/transaksi"/);
+  assert.doesNotMatch(html, /href="\/scan"/);
 });
