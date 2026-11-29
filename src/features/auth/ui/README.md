@@ -4,14 +4,13 @@ Components, queries and Server Functions. Whole pages live in `src/app/`; they i
 
 ## In this feature
 
-Login/signup forms, Auth.js setup and the session.
+Login/signup forms, Supabase Auth setup and session resolution.
 
 | File | What it has |
 |---|---|
-| `actions.ts` | `loginAction`, `signupAction`, `signOutAction` |
-| `authjs.ts` | Auth.js Credentials/JWT setup; its `authorize` calls `loginWithPassword`. The only approved Route Handler (`app/api/auth/[...nextauth]`) uses its `handlers`. |
+| `actions.ts` | `loginAction`, `signupAction`, `signOutAction` (via `@/lib/supabase/server`) |
 | `session.ts` | `getCurrentUser`, `requireUser` (exported to other features via `../server.ts`) |
-| `auth-error-messages.ts` | `toAuthErrorResult` — any error → safe form message |
+| `auth-error-messages.ts` | `toAuthErrorResult` — maps errors to safe form messages |
 | `auth-form.tsx, sign-out-button.tsx` | client components |
 
 ## Rules
