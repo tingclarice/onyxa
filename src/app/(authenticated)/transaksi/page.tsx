@@ -12,12 +12,14 @@ export const instant = false;
 export default async function TransaksiPage() {
   const [receipts, { drafts }] = await Promise.all([
     getActiveBusinessTransactions(),
-    getMyScanDrafts().catch(() => ({ drafts: [], memberId: "" })),
+    getMyScanDrafts().catch(() => ({ drafts: Promise.resolve([]), memberId: "" })),
   ]);
+
+  const resolvedDrafts = (await drafts) ?? [];
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 md:py-10 space-y-6">
-      {drafts.length > 0 && (
+      {resolvedDrafts.length > 0 && (
         <div className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -25,7 +27,7 @@ export default async function TransaksiPage() {
             </span>
             <div>
               <p className="text-sm font-semibold text-foreground">
-                Ada {drafts.length} draft nota yang belum selesai ditinjau
+                Ada {resolvedDrafts.length} draft nota yang belum selesai ditinjau
               </p>
               <p className="text-xs text-muted-foreground">
                 Lanjutkan proses review untuk mencatat nota ke dalam transaksi.
