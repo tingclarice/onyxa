@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { cn } from "@/lib/utils";
 import { CatalogItemPicker } from "./catalog-item-picker";
 import { CurrencyInput } from "./currency-input";
@@ -28,6 +29,12 @@ function ReceiptItemRow({
   className,
 }: ReceiptItemRowProps) {
   const rowId = useId();
+  const matchedCatalogItem = item.catalog_item_id
+    ? catalog.find((entry) => entry.id === item.catalog_item_id)
+    : undefined;
+  const stockUnitHint = matchedCatalogItem
+    ? matchedCatalogItem.baseUnit.toLowerCase()
+    : item.unit.trim() || "pcs";
 
   return (
     <div className={cn("min-w-0 space-y-4", className)}>
@@ -118,6 +125,50 @@ function ReceiptItemRow({
             {errors?.discount ? "—" : formatRupiah(calculateNetLineTotal(item))}
           </span>
         </div>
+      </div>
+
+      <div className="min-w-0 space-y-1.5">
+        <label
+          htmlFor={`${rowId}-stock-before`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground"
+        >
+          <span>Sisa stok sebelum restock (opsional, {stockUnitHint})</span>
+          <InfoTooltip
+            label="Sisa stok sebelum restock"
+            text="Opsional. Isi jumlah stok fisik di rak tepat sebelum barang baru ini ditambahkan (isi 0 jika rak kosong). Kosongkan jika tidak sempat menghitung."
+          />
+        </label>
+        <Input
+          id={`${rowId}-stock-before`}
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="any"
+          placeholder="Kosongkan jika tidak dihitung · isi 0 jika rak kosong"
+          aria-invalid={Boolean(errors?.current_stock_before) || undefined}
+          value={
+            item.current_stock_before === null ||
+              item.current_stock_before === undefined
+              ? ""
+              : item.current_stock_before
+          }
+          onChange={(event) => {
+            const raw = event.currentTarget.value.trim();
+            if (raw === "") {
+              onChange({ ...item, current_stock_before: null });
+              return;
+            }
+            const parsed = Number(raw);
+            if (Number.isFinite(parsed) && parsed >= 0) {
+              onChange({ ...item, current_stock_before: parsed });
+            }
+          }}
+        />
+        {errors?.current_stock_before && (
+          <p className="text-sm font-medium text-destructive">
+            {errors.current_stock_before}
+          </p>
+        )}
       </div>
     </div>
   );
