@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { CircleCheck, TrendingDown } from "lucide-react";
+import { AlertTriangle, CircleCheck, TrendingDown } from "lucide-react";
 import type { SlowMovingWarnings } from "../types/inventory";
-import { formatDays } from "./movement-format";
+import { formatDays, formatPerDay } from "./movement-format";
 
 const ITEMS_SHOWN = 5;
 
 /**
- * Home-screen warnings. Shows the slowing items with how much their burn
- * rate dropped and how late restocking is, or "Semua aman" when none.
+ * Warning card showing DEAD_STOCK / SLOW_MOVING items with speedflow and DOH,
+ * or "Semua aman" when none.
  */
 export function SlowMovingWarningCard({ warnings }: { warnings: SlowMovingWarnings }) {
   const { enabled, slowingItems } = warnings;
@@ -23,7 +23,7 @@ export function SlowMovingWarningCard({ warnings }: { warnings: SlowMovingWarnin
         </h2>
         {enabled && slowingItems.length > 0 && (
           <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
-            {slowingItems.length} barang melambat
+            {slowingItems.length} barang perlu perhatian
           </p>
         )}
       </div>
@@ -43,25 +43,29 @@ export function SlowMovingWarningCard({ warnings }: { warnings: SlowMovingWarnin
       ) : (
         <>
           <ul className="divide-y">
-            {slowingItems.slice(0, ITEMS_SHOWN).map((item) =>
-              item.status.kind === "slowing" ? (
-                <li key={item.itemId}>
-                  <Link
-                    href={`/barang/${item.itemId}`}
-                    className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 hover:text-accent"
-                  >
-                    <span className="flex items-center gap-2 font-medium">
+            {slowingItems.slice(0, ITEMS_SHOWN).map((item) => (
+              <li key={item.itemId}>
+                <Link
+                  href={`/barang/${item.itemId}`}
+                  className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 hover:text-accent"
+                >
+                  <span className="flex items-center gap-2 font-medium">
+                    {item.fsn.status === "DEAD_STOCK" ? (
+                      <AlertTriangle aria-hidden="true" className="size-4 text-destructive" />
+                    ) : (
                       <TrendingDown aria-hidden="true" className="size-4 text-amber-700" />
-                      {item.name}
-                    </span>
-                    <span className="text-sm tabular-nums text-muted-foreground">
-                      turun {item.status.burnRateDropPercent}% · terlambat{" "}
-                      {formatDays(item.status.restockDelayDays)}
-                    </span>
-                  </Link>
-                </li>
-              ) : null,
-            )}
+                    )}
+                    {item.name}
+                  </span>
+                  <span className="text-sm tabular-nums text-muted-foreground">
+                    {item.fsn.status === "DEAD_STOCK" ? "Stok mati" : "Lambat"} ·{" "}
+                    {formatPerDay(item.speedflow.speedflowPerDay, item.baseUnit)}
+                    {item.speedflow.daysOnHand !== null &&
+                      ` · sisa ±${formatDays(item.speedflow.daysOnHand)}`}
+                  </span>
+                </Link>
+              </li>
+            ))}
           </ul>
           {slowingItems.length > ITEMS_SHOWN && (
             <Link

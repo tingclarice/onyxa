@@ -5,32 +5,22 @@ import type {
   RestockEvent,
   StockSnapshotRecord,
 } from "../types/inventory";
-import {
-  calculateItemMovement,
-  combineSameDayPurchases,
-  compareByUrgency,
-  toLocalDateKey,
-} from "../core/burn-rate-rules";
+import { combineSameDayPurchases } from "../core/burn-rate-rules";
 import {
   calculateLiveSpeedflow,
   calculateOpnameAuditHistory,
+  classifyStoreFsn,
+  compareByFsnUrgency,
+  getNextOpnameAllowedAt,
   sortSnapshotsChronologically,
 } from "../core/speedflow-rules";
 import {
   archiveItem,
-  findItemPurchaseHistory,
   listItemPurchaseHistories,
 } from "../repository/purchase-history-repository";
 import {
   listStockSnapshotsForBusiness,
-  listStockSnapshotsForItem,
 } from "../repository/stock-snapshot-repository";
-
-/** Owner settings that change how items are judged. */
-export interface MovementSettings {
-  /** From Pengaturan: grace % before an item counts as slowing. */
-  gracePercent: number;
-}
 
 /** Archives (deletes from active catalog) one item of the business. */
 export async function deleteCatalogItem(
@@ -41,76 +31,106 @@ export async function deleteCatalogItem(
   return archiveItem(businessId, itemId, now);
 }
 
-/** Every item of the business with its movement status and speedflow, slowing items first. */
+/** Every item of the business with its unified speedflow and FSN status, urgent items first. */
 export async function getItemMovements(
   businessId: string,
-  settings: MovementSettings,
   now: Date = new Date(),
 ): Promise<ItemMovement[]> {
   const [histories, allSnapshots] = await Promise.all([
     listItemPurchaseHistories(businessId),
     listStockSnapshotsForBusiness(businessId),
   ]);
+  return buildStoreItemMovements(histories, allSnapshots, now);
+}
+
+/** Only DEAD_STOCK or SLOW_MOVING items (for warning lists). */
+export async function getSlowingItems(
+  businessId: string,
+  now: Date = new Date(),
+): Promise<ItemMovement[]> {
+  const movements = await getItemMovements(businessId, now);
+  return movements.filter(
+    (movement) =>
+      movement.fsn.status === "DEAD_STOCK" || movement.fsn.status === "SLOW_MOVING",
+  );
+}
+
+/** One item with its unified speedflow, store-calibrated FSN, opname history, and audits. Null if not found. */
+export async function getItemMovementDetail(
+  businessId: string,
+  itemId: string,
+  now: Date = new Date(),
+): Promise<ItemMovementDetail | null> {
+  const [histories, allSnapshots] = await Promise.all([
+    listItemPurchaseHistories(businessId),
+    listStockSnapshotsForBusiness(businessId),
+  ]);
+  const history = histories.find((entry) => entry.itemId === itemId);
+  if (!history) return null;
+
+  const movements = buildStoreItemMovements(histories, allSnapshots, now);
+  const movement = movements.find((entry) => entry.itemId === itemId);
+  if (!movement) return null;
+
+  const itemSnapshots = allSnapshots.filter((snapshot) => snapshot.itemId === itemId);
+  const restocks = resolveRestockEvents(history);
+  const purchases = combineSameDayPurchases(history.purchases).reverse();
+  const sortedSnapshots = sortSnapshotsChronologically(itemSnapshots);
+  const audits = calculateOpnameAuditHistory(sortedSnapshots, restocks);
+  const nextOpnameAllowedAt = getNextOpnameAllowedAt(itemSnapshots, now);
+
+  return {
+    ...movement,
+    purchases,
+    snapshots: [...sortedSnapshots].reverse(),
+    audits,
+    nextOpnameAllowedAt,
+  };
+}
+
+function buildStoreItemMovements(
+  histories: ItemPurchaseHistory[],
+  allSnapshots: StockSnapshotRecord[],
+  now: Date,
+): ItemMovement[] {
   const snapshotsByItem = new Map<string, StockSnapshotRecord[]>();
   for (const snapshot of allSnapshots) {
     const list = snapshotsByItem.get(snapshot.itemId) ?? [];
     list.push(snapshot);
     snapshotsByItem.set(snapshot.itemId, list);
   }
-  const today = toLocalDateKey(now);
 
-  const movements = histories.map((history) =>
-    toItemMovement(
-      history,
-      snapshotsByItem.get(history.itemId) ?? [],
-      today,
-      settings.gracePercent,
-      now,
-    ),
-  );
-  return movements.sort(compareByUrgency);
-}
+  const computed = histories.map((history) => {
+    const snapshots = snapshotsByItem.get(history.itemId) ?? [];
+    const restocks = resolveRestockEvents(history);
+    const speedflow = calculateLiveSpeedflow(restocks, snapshots, now);
+    return { history, snapshots, restocks, speedflow };
+  });
 
-/** Only the items that are slowing down (for the home-screen warning card). */
-export async function getSlowingItems(
-  businessId: string,
-  settings: MovementSettings,
-  now: Date = new Date(),
-): Promise<ItemMovement[]> {
-  const movements = await getItemMovements(businessId, settings, now);
-  return movements.filter((movement) => movement.status.kind === "slowing");
-}
-
-/** One item with its movement, speedflow, opname history and audits (for the item page). Null if not found. */
-export async function getItemMovementDetail(
-  businessId: string,
-  itemId: string,
-  settings: MovementSettings,
-  now: Date = new Date(),
-): Promise<ItemMovementDetail | null> {
-  const [history, snapshots] = await Promise.all([
-    findItemPurchaseHistory(businessId, itemId),
-    listStockSnapshotsForItem(businessId, itemId),
-  ]);
-  if (!history) return null;
-
-  const restocks = resolveRestockEvents(history);
-  const movement = toItemMovement(
-    history,
-    snapshots,
-    toLocalDateKey(now),
-    settings.gracePercent,
+  const fsnByItem = classifyStoreFsn(
+    computed.map(({ history, snapshots, restocks, speedflow }) => ({
+      itemId: history.itemId,
+      speedflow,
+      snapshots,
+      restocks,
+    })),
     now,
   );
-  const purchases = combineSameDayPurchases(history.purchases).reverse();
-  const sortedSnapshots = sortSnapshotsChronologically(snapshots);
-  const audits = calculateOpnameAuditHistory(sortedSnapshots, restocks);
-  return {
-    ...movement,
-    purchases,
-    snapshots: [...sortedSnapshots].reverse(),
-    audits,
-  };
+
+  const movements: ItemMovement[] = computed.map(({ history, speedflow }) => ({
+    itemId: history.itemId,
+    name: history.name,
+    category: history.category,
+    baseUnit: history.baseUnit,
+    lastPurchase: history.lastPurchase,
+    speedflow,
+    fsn: fsnByItem.get(history.itemId) ?? {
+      status: "NEEDS_COUNT",
+      recommendedAction: "Cek stok fisik di rak",
+    },
+  }));
+
+  return movements.sort(compareByFsnUrgency);
 }
 
 function resolveRestockEvents(history: ItemPurchaseHistory): RestockEvent[] {
@@ -123,23 +143,4 @@ function resolveRestockEvents(history: ItemPurchaseHistory): RestockEvent[] {
     lineTotal: 0,
     createdAt: `${purchase.date}T00:00:00.000Z`,
   }));
-}
-
-function toItemMovement(
-  history: ItemPurchaseHistory,
-  snapshots: StockSnapshotRecord[],
-  today: string,
-  gracePercent: number,
-  now: Date,
-): ItemMovement {
-  const restocks = resolveRestockEvents(history);
-  return {
-    itemId: history.itemId,
-    name: history.name,
-    category: history.category,
-    baseUnit: history.baseUnit,
-    lastPurchase: history.lastPurchase,
-    status: calculateItemMovement(history, today, gracePercent),
-    speedflow: calculateLiveSpeedflow(restocks, snapshots, now),
-  };
 }

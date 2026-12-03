@@ -1,31 +1,59 @@
 import type {
+  FsnClassification,
+  FsnStatus,
+  ItemMovement,
   OpnameAuditResult,
   RestockEvent,
   SpeedflowResult,
+  SpeedflowSegment,
   StockSnapshotRecord,
 } from "../types/inventory";
+import { addDays, daysBetween, toLocalDateKey } from "./burn-rate-rules";
 
-// Adaptive Speedflow Engine (pure calculations, no DB/React/Next):
+// Unified Segment-Chain Speedflow & FSN Engine (pure calculations, no DB/React/Next):
 //
 // Mode 1 (Live Dashboard Speedflow):
-//   - Case A (Calibrated): Two anchors (S_prev, S_latest) exist, S_latest is
-//     within MAX_ANCHOR_AGE_DAYS of `now`, and span >= 1 day.
-//     unitsSold = S_prev.postEventStock + SUM(Restocks in (t_prev, t_latest]
-//                 excluding S_latest's own receiptLineId) - S_latest.countedQty.
-//   - Case B (Rolling Flow-Proxy): Capped 14-day rolling window, automatically
-//     widening to 30 days when fewer than 3 restocks exist in 14 days.
+//   - Events are RESTOCK (saved receipt lines merged per WIB/receipt calendar day) and
+//     UPDATE_STOCK (inline restock stock checks or standalone Stock Opname snapshots).
+//   - Events are replayed chronologically (recordedAt ASC; same day: RESTOCK before UPDATE_STOCK).
+//   - Live velocity sums unitsSold and days for completed segments ending within the last 30 days,
+//     capped when todaysAmount > 0 by todaysAmount / daysSinceLastEvent to avoid Day-30 cliffs.
+//
+// FSN Classification:
+//   - Pre-guardrails: NEW_ITEM (< 7d), OUT_OF_STOCK (latest UPDATE_STOCK(0)), NEEDS_COUNT.
+//   - DEAD_STOCK, SLOW_MOVING (DOH > 14d or <= P20 & < 1.0/day), FAST_MOVING (>= P80), NORMAL.
 //
 // Mode 2 (Retroactive Opname Audit):
-//   - Triggered for every consecutive anchor pair (S_old, S_new), regardless
-//     of gap length. Computes actualUnitsOut, auditSpeedflow, weighted average
-//     unit cost, and actualCOGS.
+//   - Consecutive anchor pair (S_old, S_new) reconciliation: actualUnitsOut, auditSpeedflow,
+//     weightedAverageUnitCost, and actualCOGS.
 
-export const MAX_ANCHOR_AGE_DAYS = 14;
-export const ROLLING_WINDOW_SHORT_DAYS = 14;
-export const ROLLING_WINDOW_LONG_DAYS = 30;
-export const MIN_RESTOCKS_FOR_SHORT_WINDOW = 3;
+export const MAX_WINDOW_DAYS = 30;
+export const NEW_ITEM_MIN_DAYS = 7;
+export const RECENT_OPNAME_DAYS = 45;
+export const SLOW_MOVING_DOH_DAYS = 14;
+export const SLOW_MOVING_MAX_VELOCITY = 1.0;
+export const SLOW_MOVING_PERCENTILE = 0.2;
+export const FAST_MOVING_PERCENTILE = 0.8;
+export const MIN_ITEMS_FOR_PERCENTILE = 5;
+export const OPNAME_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export interface SegmentChainEvent {
+  kind: "RESTOCK" | "UPDATE_STOCK";
+  date: string;
+  qty: number;
+  createdAt: string;
+}
+
+export interface SegmentChainResult {
+  events: SegmentChainEvent[];
+  segments: SpeedflowSegment[];
+  todaysAmount: number | null;
+  firstEventDate: string | null;
+  lastEventDate: string | null;
+  latestEventKind: "RESTOCK" | "UPDATE_STOCK" | null;
+}
 
 /** Chronological comparator: strictly by recordedAt ASC, tie-broken by createdAt ASC. */
 export function compareChronologically(
@@ -49,6 +77,344 @@ export function sortRestocksChronologically(
   restocks: RestockEvent[],
 ): RestockEvent[] {
   return [...restocks].sort(compareChronologically);
+}
+
+/**
+ * Replays an item's RESTOCK and UPDATE_STOCK events in strict chronological order
+ * (recordedAt ASC, with same-day RESTOCK ordered before UPDATE_STOCK).
+ */
+export function buildSegmentChain(
+  restocks: RestockEvent[],
+  snapshots: StockSnapshotRecord[],
+  today: string,
+): SegmentChainResult {
+  const totalQtyByDate = new Map<string, number>();
+  const earliestCreatedByDate = new Map<string, string>();
+
+  for (const restock of restocks) {
+    const date = restock.recordedAt.slice(0, 10);
+    if (date > today || restock.quantity <= 0) continue;
+    totalQtyByDate.set(date, (totalQtyByDate.get(date) ?? 0) + restock.quantity);
+    const existingCreated = earliestCreatedByDate.get(date);
+    if (!existingCreated || restock.createdAt < existingCreated) {
+      earliestCreatedByDate.set(date, restock.createdAt);
+    }
+  }
+
+  const events: SegmentChainEvent[] = [];
+  for (const [date, qty] of totalQtyByDate.entries()) {
+    events.push({
+      kind: "RESTOCK",
+      date,
+      qty,
+      createdAt: earliestCreatedByDate.get(date) ?? `${date}T00:00:00.000Z`,
+    });
+  }
+
+  for (const snapshot of snapshots) {
+    const date = snapshot.recordedAt.slice(0, 10);
+    if (date > today) continue;
+    const sameDayRestockQty = totalQtyByDate.get(date);
+    const qty =
+      snapshot.source === "INLINE_RESTOCK" && sameDayRestockQty !== undefined
+        ? snapshot.countedQty + sameDayRestockQty
+        : snapshot.postEventStock;
+    events.push({
+      kind: "UPDATE_STOCK",
+      date,
+      qty,
+      createdAt: snapshot.createdAt,
+    });
+  }
+
+  events.sort((a, b) => {
+    const dateCmp = a.date.localeCompare(b.date);
+    if (dateCmp !== 0) return dateCmp;
+    if (a.kind !== b.kind) return a.kind === "RESTOCK" ? -1 : 1;
+    return a.createdAt.localeCompare(b.createdAt);
+  });
+
+  if (events.length === 0) {
+    return {
+      events,
+      segments: [],
+      todaysAmount: null,
+      firstEventDate: null,
+      lastEventDate: null,
+      latestEventKind: null,
+    };
+  }
+
+  let startStock = events[0].qty;
+  let prevDate = events[0].date;
+  const segments: SpeedflowSegment[] = [];
+
+  for (const event of events.slice(1)) {
+    const days = daysBetween(prevDate, event.date);
+    if (event.kind === "RESTOCK") {
+      segments.push({
+        startDate: prevDate,
+        endDate: event.date,
+        days,
+        unitsSold: Math.max(0, startStock),
+        hasCountDiscrepancy: false,
+      });
+      startStock = event.qty;
+      prevDate = event.date;
+      continue;
+    }
+
+    if (event.qty > startStock) {
+      const leftover = event.qty - startStock;
+      let discrepancy = false;
+      if (segments.length > 0) {
+        const prev = segments[segments.length - 1];
+        if (leftover > prev.unitsSold) {
+          discrepancy = true;
+          prev.hasCountDiscrepancy = true;
+        }
+        prev.unitsSold = Math.max(0, prev.unitsSold - leftover);
+      }
+      segments.push({
+        startDate: prevDate,
+        endDate: event.date,
+        days,
+        unitsSold: 0,
+        hasCountDiscrepancy: discrepancy,
+      });
+      startStock = event.qty;
+      prevDate = event.date;
+    } else {
+      segments.push({
+        startDate: prevDate,
+        endDate: event.date,
+        days,
+        unitsSold: Math.max(0, startStock - event.qty),
+        hasCountDiscrepancy: false,
+      });
+      startStock = event.qty;
+      prevDate = event.date;
+    }
+  }
+
+  return {
+    events,
+    segments,
+    todaysAmount: startStock,
+    firstEventDate: events[0].date,
+    lastEventDate: prevDate,
+    latestEventKind: events[events.length - 1].kind,
+  };
+}
+
+/** Mode 1: Live Dashboard Speedflow (Unified 30-day Segment-Chain with silence cap). */
+export function calculateLiveSpeedflow(
+  restocks: RestockEvent[],
+  snapshots: StockSnapshotRecord[],
+  now: Date,
+): SpeedflowResult {
+  const today = toLocalDateKey(now);
+  const cutoff30 = addDays(today, -MAX_WINDOW_DAYS);
+  const chain = buildSegmentChain(restocks, snapshots, today);
+  const windowSegments = chain.segments.filter((segment) => segment.endDate >= cutoff30);
+  const hasUpdateStock30d = chain.events.some(
+    (event) => event.kind === "UPDATE_STOCK" && event.date >= cutoff30,
+  );
+  const confidence = hasUpdateStock30d ? "CALIBRATED" : "ESTIMATED";
+  const daysSinceLastEvent = chain.lastEventDate
+    ? daysBetween(chain.lastEventDate, today)
+    : null;
+
+  let speedflowPerDay = 0;
+  if (windowSegments.length > 0) {
+    const totalSold = windowSegments.reduce((sum, segment) => sum + segment.unitsSold, 0);
+    const totalDays = Math.max(
+      1,
+      windowSegments.reduce((sum, segment) => sum + segment.days, 0),
+    );
+    const rawSpeed = totalSold / totalDays;
+    if (
+      chain.todaysAmount !== null &&
+      chain.todaysAmount > 0 &&
+      daysSinceLastEvent !== null &&
+      daysSinceLastEvent > 0
+    ) {
+      speedflowPerDay = Math.min(rawSpeed, chain.todaysAmount / daysSinceLastEvent);
+    } else {
+      speedflowPerDay = rawSpeed;
+    }
+  }
+
+  let estCurrentStock: number | null = null;
+  let daysOnHand: number | null = null;
+  if (chain.todaysAmount !== null) {
+    if (speedflowPerDay > 0) {
+      estCurrentStock = Math.max(
+        0,
+        chain.todaysAmount - speedflowPerDay * (daysSinceLastEvent ?? 0),
+      );
+      daysOnHand = estCurrentStock / speedflowPerDay;
+    } else {
+      estCurrentStock = chain.todaysAmount;
+    }
+  }
+
+  return {
+    speedflowPerDay,
+    confidence,
+    windowDays: MAX_WINDOW_DAYS,
+    todaysAmount: chain.todaysAmount,
+    estCurrentStock,
+    daysOnHand,
+    daysSinceLastEvent,
+    lastEventDate: chain.lastEventDate,
+    firstEventDate: chain.firstEventDate,
+    hasCountDiscrepancy: windowSegments.some((segment) => segment.hasCountDiscrepancy),
+    completedSegments: windowSegments.length,
+    segments: windowSegments,
+  };
+}
+
+function percentile(sortedAsc: number[], p: number): number {
+  const index = (sortedAsc.length - 1) * p;
+  const lower = Math.floor(index);
+  const upper = Math.ceil(index);
+  if (lower === upper) return sortedAsc[lower];
+  const weight = index - lower;
+  return sortedAsc[lower] * (1 - weight) + sortedAsc[upper] * weight;
+}
+
+/** Store-wide FSN classification combining guardrails, DOH, and P20/P80 percentiles. */
+export function classifyStoreFsn(
+  entries: {
+    itemId: string;
+    speedflow: SpeedflowResult;
+    snapshots: StockSnapshotRecord[];
+    restocks: RestockEvent[];
+  }[],
+  now: Date,
+): Map<string, FsnClassification> {
+  const today = toLocalDateKey(now);
+  const cutoff45 = addDays(today, -RECENT_OPNAME_DAYS);
+  const result = new Map<string, FsnClassification>();
+  const activeEntries: { itemId: string; speedflow: SpeedflowResult }[] = [];
+
+  for (const entry of entries) {
+    const chain = buildSegmentChain(entry.restocks, entry.snapshots, today);
+    const latestEventIsZeroUpdate =
+      chain.latestEventKind === "UPDATE_STOCK" && chain.todaysAmount === 0;
+    const hasRecentUpdateStock45d = entry.snapshots.some((snapshot) => {
+      const date = snapshot.recordedAt.slice(0, 10);
+      return date >= cutoff45 && date <= today;
+    });
+
+    if (
+      entry.speedflow.firstEventDate !== null &&
+      daysBetween(entry.speedflow.firstEventDate, today) < NEW_ITEM_MIN_DAYS
+    ) {
+      result.set(entry.itemId, { status: "NEW_ITEM", recommendedAction: null });
+      continue;
+    }
+
+    if (latestEventIsZeroUpdate) {
+      result.set(entry.itemId, {
+        status: "OUT_OF_STOCK",
+        recommendedAction: "Segera restock",
+      });
+      continue;
+    }
+
+    if (entry.speedflow.speedflowPerDay === 0) {
+      if (hasRecentUpdateStock45d && (entry.speedflow.todaysAmount ?? 0) > 0) {
+        result.set(entry.itemId, {
+          status: "DEAD_STOCK",
+          recommendedAction: "Diskon / habiskan stok",
+        });
+      } else {
+        result.set(entry.itemId, {
+          status: "NEEDS_COUNT",
+          recommendedAction: "Cek stok fisik di rak",
+        });
+      }
+      continue;
+    }
+
+    activeEntries.push({ itemId: entry.itemId, speedflow: entry.speedflow });
+  }
+
+  const activeSpeeds = activeEntries
+    .map((entry) => entry.speedflow.speedflowPerDay)
+    .sort((a, b) => a - b);
+  const hasEnoughForPercentile = activeSpeeds.length >= MIN_ITEMS_FOR_PERCENTILE;
+  const p20 = hasEnoughForPercentile
+    ? percentile(activeSpeeds, SLOW_MOVING_PERCENTILE)
+    : null;
+  const p80 = hasEnoughForPercentile
+    ? percentile(activeSpeeds, FAST_MOVING_PERCENTILE)
+    : null;
+
+  for (const entry of activeEntries) {
+    const { speedflowPerDay, daysOnHand } = entry.speedflow;
+    const isSlowByDoh = daysOnHand !== null && daysOnHand > SLOW_MOVING_DOH_DAYS;
+    const isSlowByPercentile =
+      p20 !== null && speedflowPerDay <= p20 && speedflowPerDay < SLOW_MOVING_MAX_VELOCITY;
+
+    if (isSlowByDoh || isSlowByPercentile) {
+      result.set(entry.itemId, {
+        status: "SLOW_MOVING",
+        recommendedAction: "Kurangi jumlah restock berikutnya",
+      });
+    } else if (p80 !== null && speedflowPerDay >= p80) {
+      result.set(entry.itemId, {
+        status: "FAST_MOVING",
+        recommendedAction: "Jaga ketersediaan stok",
+      });
+    } else {
+      result.set(entry.itemId, {
+        status: "NORMAL",
+        recommendedAction: null,
+      });
+    }
+  }
+
+  return result;
+}
+
+const FSN_URGENCY_RANK: Record<FsnStatus, number> = {
+  DEAD_STOCK: 0,
+  SLOW_MOVING: 1,
+  NEEDS_COUNT: 2,
+  OUT_OF_STOCK: 3,
+  NORMAL: 4,
+  FAST_MOVING: 5,
+  NEW_ITEM: 6,
+};
+
+/** Sorts catalog items with dead/slow stock first, then by name. */
+export function compareByFsnUrgency(a: ItemMovement, b: ItemMovement): number {
+  const rankDiff = FSN_URGENCY_RANK[a.fsn.status] - FSN_URGENCY_RANK[b.fsn.status];
+  if (rankDiff !== 0) return rankDiff;
+  return a.name.localeCompare(b.name, "id");
+}
+
+/** Returns ISO-8601 timestamp when standalone opname cooldown expires, or null if ready. */
+export function getNextOpnameAllowedAt(
+  snapshots: StockSnapshotRecord[],
+  now: Date,
+): string | null {
+  let latestCreatedMs = -Infinity;
+  for (const snapshot of snapshots) {
+    const ms = Date.parse(snapshot.createdAt);
+    if (Number.isFinite(ms) && ms > latestCreatedMs) {
+      latestCreatedMs = ms;
+    }
+  }
+  if (!Number.isFinite(latestCreatedMs)) return null;
+  const elapsed = now.getTime() - latestCreatedMs;
+  if (elapsed < OPNAME_COOLDOWN_MS) {
+    return new Date(latestCreatedMs + OPNAME_COOLDOWN_MS).toISOString();
+  }
+  return null;
 }
 
 /**
@@ -104,76 +470,6 @@ export function calculateWeightedAverageUnitCost(
   }
   if (totalQty <= 0) return null;
   return totalCost / totalQty;
-}
-
-/** Mode 1: Live Dashboard Speedflow (Calibrated if fresh anchor pair exists, else Rolling 14d/30d). */
-export function calculateLiveSpeedflow(
-  restocks: RestockEvent[],
-  snapshots: StockSnapshotRecord[],
-  now: Date,
-): SpeedflowResult {
-  const sortedSnapshots = sortSnapshotsChronologically(snapshots);
-  const nowMs = now.getTime();
-
-  // Case A: Calibrated Mode
-  if (sortedSnapshots.length >= 2) {
-    const latest = sortedSnapshots[sortedSnapshots.length - 1];
-    const previous = sortedSnapshots[sortedSnapshots.length - 2];
-    const latestMs = Date.parse(latest.recordedAt);
-    const previousMs = Date.parse(previous.recordedAt);
-    const anchorAgeDays = (nowMs - latestMs) / MS_PER_DAY;
-    const spanDays = (latestMs - previousMs) / MS_PER_DAY;
-
-    if (anchorAgeDays <= MAX_ANCHOR_AGE_DAYS && spanDays >= 1) {
-      const intervalRestocks = selectIntervalRestocks(restocks, previous, latest);
-      const restockedQty = intervalRestocks.reduce((sum, r) => sum + r.quantity, 0);
-      const rawUnitsSold = previous.postEventStock + restockedQty - latest.countedQty;
-      const hasCountDiscrepancy = rawUnitsSold < 0;
-      const unitsSold = Math.max(0, rawUnitsSold);
-      const days = Math.max(1, spanDays);
-
-      return {
-        speedflowPerDay: unitsSold / days,
-        confidence: "CALIBRATED",
-        anchorSpanDays: days,
-        hasCountDiscrepancy,
-        sampleCount: 2,
-      };
-    }
-  }
-
-  // Case B: Rolling Flow-Proxy Fallback (never stretches infinitely)
-  const shortCutoffMs = nowMs - ROLLING_WINDOW_SHORT_DAYS * MS_PER_DAY;
-  const shortRestocks = restocks.filter((r) => {
-    const ts = Date.parse(r.recordedAt);
-    return ts >= shortCutoffMs && ts <= nowMs;
-  });
-
-  if (shortRestocks.length >= MIN_RESTOCKS_FOR_SHORT_WINDOW) {
-    const unitsSoldEstimate = shortRestocks.reduce((sum, r) => sum + r.quantity, 0);
-    return {
-      speedflowPerDay: unitsSoldEstimate / ROLLING_WINDOW_SHORT_DAYS,
-      confidence: "ESTIMATED",
-      windowDays: ROLLING_WINDOW_SHORT_DAYS,
-      hasCountDiscrepancy: false,
-      sampleCount: shortRestocks.length,
-    };
-  }
-
-  const longCutoffMs = nowMs - ROLLING_WINDOW_LONG_DAYS * MS_PER_DAY;
-  const longRestocks = restocks.filter((r) => {
-    const ts = Date.parse(r.recordedAt);
-    return ts >= longCutoffMs && ts <= nowMs;
-  });
-  const unitsSoldEstimate = longRestocks.reduce((sum, r) => sum + r.quantity, 0);
-
-  return {
-    speedflowPerDay: unitsSoldEstimate / ROLLING_WINDOW_LONG_DAYS,
-    confidence: "ESTIMATED",
-    windowDays: ROLLING_WINDOW_LONG_DAYS,
-    hasCountDiscrepancy: false,
-    sampleCount: longRestocks.length,
-  };
 }
 
 /** Mode 2: Retroactive Opname Audit between two consecutive anchors (any span). */

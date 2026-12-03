@@ -33,6 +33,7 @@ export function OpnameAuditSection({
         itemId={item.itemId}
         baseUnit={item.baseUnit}
         defaultDate={defaultDate}
+        nextOpnameAllowedAt={item.nextOpnameAllowedAt}
       />
 
       {item.audits.length > 0 && (

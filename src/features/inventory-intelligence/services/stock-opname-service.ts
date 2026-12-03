@@ -6,6 +6,7 @@ import {
 } from "../types/inventory";
 import {
   calculateOpnameAudit,
+  getNextOpnameAllowedAt,
   sortSnapshotsChronologically,
 } from "../core/speedflow-rules";
 import { findItemPurchaseHistory } from "../repository/purchase-history-repository";
@@ -22,16 +23,33 @@ export interface StockOpnameActor {
 
 /**
  * Records a standalone physical shelf count (Stock Opname) for an item.
- * Creates an anchor snapshot with countedQty = postEventStock = input.countedQty,
- * and returns the resulting anchor-to-anchor audit if a prior anchor exists.
+ * Enforces a 24-hour cooldown between opnames for the same item and prevents
+ * duplicate standalone opnames on the same date.
  */
 export async function recordStandaloneStockOpname(
   actor: StockOpnameActor,
   input: CreateStockOpnameInput,
+  now: Date = new Date(),
 ): Promise<{ snapshot: StockSnapshotRecord; audit: OpnameAuditResult | null }> {
   const exists = await activeItemExists(actor.businessId, input.itemId);
   if (!exists) {
     throw new StockOpnameError("Barang tidak ditemukan di katalog usaha aktif.");
+  }
+
+  const existingSnapshots = await listStockSnapshotsForItem(actor.businessId, input.itemId);
+  if (getNextOpnameAllowedAt(existingSnapshots, now) !== null) {
+    throw new StockOpnameError(
+      "Stock opname untuk barang ini baru dicatat. Tunggu 24 jam sebelum mencatat ulang.",
+    );
+  }
+  if (
+    existingSnapshots.some(
+      (snapshot) =>
+        snapshot.source === "STANDALONE_OPNAME" &&
+        snapshot.recordedAt.slice(0, 10) === input.recordedAt,
+    )
+  ) {
+    throw new StockOpnameError("Stock opname untuk tanggal ini sudah tercatat.");
   }
 
   const recordedAt = new Date(`${input.recordedAt}T00:00:00.000Z`);

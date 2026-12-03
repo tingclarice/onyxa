@@ -1,11 +1,15 @@
-import { formatDate } from "@/lib/utils/format";
 import type { ItemMovementDetail } from "../types/inventory";
 import { MovementBadge } from "./movement-badge";
-import { formatDays, formatPerDay } from "./movement-format";
+import { formatDays, formatPerDay, formatQuantity } from "./movement-format";
 
-/** Item page: the burn-rate numbers behind the badge, in plain words. */
+/** Item page: unified 30-day Speedflow & FSN metrics behind the badges, in plain words. */
 export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
-  const status = item.status;
+  const { fsn, speedflow, baseUnit } = item;
+  const confidenceText =
+    speedflow.confidence === "CALIBRATED"
+      ? "Terverifikasi (dengan stock opname ≤ 30 hari)"
+      : "Perkiraan (dari restock 30 hari)";
+  const highlightAction = fsn.status === "DEAD_STOCK" || fsn.status === "SLOW_MOVING";
 
   return (
     <section
@@ -14,43 +18,41 @@ export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="movement-title" className="text-lg font-semibold">
-          Kecepatan habis
+          Ringkasan Pergerakan &amp; FSN
         </h2>
-        <MovementBadge status={status} />
+        <MovementBadge fsn={fsn} />
       </div>
 
-      {status.kind === "not_enough_data" ? (
-        <p className="text-base leading-7 text-muted-foreground">
-          Barang ini baru tercatat di {status.purchaseDays} tanggal pembelian.
-          Setelah 3 tanggal pembelian berbeda, Onyxa bisa menghitung berapa
-          cepat barang ini habis.
-        </p>
-      ) : (
-        <dl className="grid gap-4 sm:grid-cols-2">
-          <Fact label="Biasanya terpakai" value={formatPerDay(status.usualBurnRatePerDay, item.baseUnit)} />
+      <dl className="grid gap-4 sm:grid-cols-2">
+        <Fact
+          label="Kecepatan jual (30 hari)"
+          value={formatPerDay(speedflow.speedflowPerDay, baseUnit)}
+        />
+        <Fact label="Tingkat keyakinan" value={confidenceText} />
+        <Fact
+          label="Perkiraan sisa stok saat ini"
+          value={
+            speedflow.estCurrentStock !== null
+              ? formatQuantity(speedflow.estCurrentStock, baseUnit)
+              : "—"
+          }
+        />
+        <Fact
+          label="Perkiraan habis (DOH)"
+          value={speedflow.daysOnHand !== null ? formatDays(speedflow.daysOnHand) : "—"}
+        />
+        <Fact
+          label="Segmen selesai (30 hari)"
+          value={`${speedflow.completedSegments} segmen`}
+        />
+        {fsn.recommendedAction && (
           <Fact
-            label="Pembelian terakhir cukup untuk"
-            value={`±${formatDays(status.expectedDaysToRunOut)} (habis ${formatDate(status.expectedRunOutDate)})`}
+            label="Rekomendasi tindakan"
+            value={fsn.recommendedAction}
+            highlight={highlightAction}
           />
-          <Fact label="Sejak pembelian terakhir" value={formatDays(status.daysSinceLastPurchase)} />
-          {status.kind === "slowing" ? (
-            <>
-              <Fact
-                label="Kecepatan habis turun"
-                value={`${status.burnRateDropPercent}% (sekarang maks. ${formatPerDay(status.currentBurnRatePerDay, item.baseUnit)})`}
-                highlight
-              />
-              <Fact
-                label="Restock terlambat"
-                value={formatDays(status.restockDelayDays)}
-                highlight
-              />
-            </>
-          ) : (
-            <Fact label="Status" value="Masih sesuai perkiraan" />
-          )}
-        </dl>
-      )}
+        )}
+      </dl>
     </section>
   );
 }

@@ -7,15 +7,18 @@ mock.module("server-only", {});
 
 const redirect = () => { throw new Error("redirect:/scan"); };
 mock.module("next/navigation", { namedExports: { redirect, notFound: () => { throw new Error("404"); }, usePathname: () => "/scan", useRouter: () => ({}) } });
-mock.module("@/features/business-management/server", { namedExports: {
+mock.module("@/features/business-management/ui/queries", { namedExports: {
   getBusinessWorkspace: async () => ({ active: { role: "STAFF" } }), requireBusinessOwner: redirect,
 } });
 const dashboard = mock.fn(() => { throw new Error("BI data should not be read"); });
-mock.module("@/features/business-finance/server", { namedExports: { getDashboard: dashboard } });
-mock.module("@/features/inventory-intelligence/server", { namedExports: { getActiveBusinessItemDetail: dashboard } });
-mock.module("@/features/procurement-pricing/server", { namedExports: { getActiveBusinessItemPriceDetail: dashboard } });
+mock.module("@/features/business-finance/ui/queries", { namedExports: { getDashboard: dashboard } });
+mock.module("@/features/inventory-intelligence/ui/queries", { namedExports: {
+  getActiveBusinessItemDetail: dashboard,
+  getActiveBusinessItemMovements: dashboard,
+} });
+mock.module("@/features/procurement-pricing/ui/queries", { namedExports: { getActiveBusinessItemPriceDetail: dashboard } });
 mock.module("@/features/inventory-intelligence/ui/delete-item-button", { namedExports: { DeleteItemButton: () => null } });
-mock.module("@/features/invoice-processing/server", { namedExports: { getActiveBusinessTransaction: async () => ({
+mock.module("@/features/invoice-processing/ui/queries", { namedExports: { getActiveBusinessTransaction: async () => ({
   supplierName: "Pasar", date: "2026-11-22", total: 10, subtotal: 10, discount: 0, lines: [], imageUrl: null,
 }) } });
 

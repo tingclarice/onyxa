@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { RestockEvent, StockSnapshotRecord } from "../types/inventory";
 import {
+  buildSegmentChain,
   calculateLiveSpeedflow,
   calculateOpnameAudit,
   calculateOpnameAuditHistory,
+  classifyStoreFsn,
+  getNextOpnameAllowedAt,
 } from "./speedflow-rules";
 
 function restock(
@@ -47,160 +50,281 @@ function snapshot(
   };
 }
 
-describe("Mode 1: Live Dashboard Speedflow", () => {
-  test("Calibrated mode uses two fresh anchors and excludes S_latest inline restock", () => {
-    // Day 1: inline restock of 10 with 5 on shelf -> postEventStock = 15
-    // Day 4: mid-interval restock of 10 (no opname)
-    // Day 6: inline restock of 20 with 5 on shelf -> countedQty = 5, postEventStock = 25
-    // Units sold in [Day 1, Day 6] = 15 + 10 - 5 = 20 over 5 days = 4/day (20 from Day 6 is excluded!)
+describe("Mode 1: Unified 30-Day Segment-Chain Speedflow", () => {
+  test("Example 1: Same-day stock correction (10 + 12, then UPDATE_STOCK(14) on Day 2 = 8/day)", () => {
     const restocks = [
-      restock("line-1", "2026-11-01", 10),
-      restock("line-2", "2026-11-04", 10),
-      restock("line-3", "2026-11-06", 20),
+      restock("l-1", "2026-11-01", 10),
+      restock("l-2", "2026-11-02", 12),
+    ];
+    const snapshots = [snapshot("s-1", "2026-11-02", 14, 14)];
+
+    const result = calculateLiveSpeedflow(
+      restocks,
+      snapshots,
+      new Date("2026-11-02T12:00:00.000Z"),
+    );
+
+    assert.equal(result.confidence, "CALIBRATED");
+    assert.equal(result.speedflowPerDay, 8);
+    assert.equal(result.todaysAmount, 14);
+    assert.equal(result.completedSegments, 2);
+    assert.equal(result.hasCountDiscrepancy, false);
+  });
+
+  test("Example 2: Later-day stock update > lastRestock (Day 1: 10, Day 2: 12, Day 3: UPDATE(14) = 4/day)", () => {
+    const restocks = [
+      restock("l-1", "2026-11-01", 10),
+      restock("l-2", "2026-11-02", 12),
+    ];
+    const snapshots = [snapshot("s-1", "2026-11-03", 14, 14)];
+
+    const result = calculateLiveSpeedflow(
+      restocks,
+      snapshots,
+      new Date("2026-11-03T12:00:00.000Z"),
+    );
+
+    assert.equal(result.confidence, "CALIBRATED");
+    assert.equal(result.speedflowPerDay, 4); // (8 + 0) / (1 + 1)
+    assert.equal(result.todaysAmount, 14);
+    assert.equal(result.hasCountDiscrepancy, false);
+  });
+
+  test("Example 3: Later-day stock update <= lastRestock (Day 1: 10, Day 2: 12, Day 3: UPDATE(5) = 8.5/day)", () => {
+    const restocks = [
+      restock("l-1", "2026-11-01", 10),
+      restock("l-2", "2026-11-02", 12),
+    ];
+    const snapshots = [snapshot("s-1", "2026-11-03", 5, 5)];
+
+    const result = calculateLiveSpeedflow(
+      restocks,
+      snapshots,
+      new Date("2026-11-03T12:00:00.000Z"),
+    );
+
+    assert.equal(result.confidence, "CALIBRATED");
+    assert.equal(result.speedflowPerDay, 8.5); // (10 + 7) / (1 + 1)
+    assert.equal(result.todaysAmount, 5);
+    assert.equal(result.hasCountDiscrepancy, false);
+  });
+
+  test("Inline restock: null creates no update; explicit 0 and non-zero carry leftover cleanly", () => {
+    // Day 1: RESTOCK(10) with current_stock_before = 5 -> todaysAmount = 15
+    // Day 6: RESTOCK(20) with current_stock_before = 5 -> Seg 1 adjusted to 15 - 5 = 10 over 5 days = 2/day
+    const restocks = [
+      restock("l-1", "2026-11-01", 10),
+      restock("l-2", "2026-11-06", 20),
     ];
     const snapshots = [
-      snapshot("s-1", "2026-11-01", 5, 15, {
-        source: "INLINE_RESTOCK",
-        receiptLineId: "line-1",
-      }),
-      snapshot("s-2", "2026-11-06", 5, 25, {
-        source: "INLINE_RESTOCK",
-        receiptLineId: "line-3",
-      }),
+      snapshot("s-1", "2026-11-01", 5, 15, { source: "INLINE_RESTOCK", receiptLineId: "l-1" }),
+      snapshot("s-2", "2026-11-06", 5, 25, { source: "INLINE_RESTOCK", receiptLineId: "l-2" }),
     ];
 
     const result = calculateLiveSpeedflow(
       restocks,
       snapshots,
-      new Date("2026-11-10T00:00:00.000Z"),
+      new Date("2026-11-06T12:00:00.000Z"),
     );
 
     assert.equal(result.confidence, "CALIBRATED");
-    assert.equal(result.speedflowPerDay, 4);
-    assert.equal(result.anchorSpanDays, 5);
-    assert.equal(result.hasCountDiscrepancy, false);
+    assert.equal(result.speedflowPerDay, 2);
+    assert.equal(result.todaysAmount, 25);
+
+    // Explicit 0 shelf count
+    const zeroResult = calculateLiveSpeedflow(
+      [restock("l-1", "2026-11-01", 30)],
+      [
+        snapshot("s-1", "2026-11-01", 0, 30, { source: "INLINE_RESTOCK", receiptLineId: "l-1" }),
+        snapshot("s-2", "2026-11-11", 0, 0),
+      ],
+      new Date("2026-11-11T12:00:00.000Z"),
+    );
+    assert.equal(zeroResult.confidence, "CALIBRATED");
+    assert.equal(zeroResult.speedflowPerDay, 3);
+    assert.equal(zeroResult.todaysAmount, 0);
   });
 
-  test("Explicit 0 shelf count is treated as a 100% calibrated anchor", () => {
-    const restocks = [restock("line-1", "2026-11-01", 30)];
-    const snapshots = [
-      snapshot("s-1", "2026-11-01", 0, 30, {
-        source: "INLINE_RESTOCK",
-        receiptLineId: "line-1",
-      }),
-      snapshot("s-2", "2026-11-11", 0, 0, {
-        source: "STANDALONE_OPNAME",
-      }),
+  test("Merges same-day RESTOCK lines without inventing 0-day sales", () => {
+    const restocks = [
+      restock("l-1", "2026-11-01", 10),
+      restock("l-2a", "2026-11-02", 10),
+      restock("l-2b", "2026-11-02", 5),
     ];
-
     const result = calculateLiveSpeedflow(
       restocks,
-      snapshots,
-      new Date("2026-11-12T00:00:00.000Z"),
-    );
-
-    assert.equal(result.confidence, "CALIBRATED");
-    assert.equal(result.speedflowPerDay, 3);
-    assert.equal(result.hasCountDiscrepancy, false);
-  });
-
-  test("Clamps negative sales to 0 and flags COUNT_DISCREPANCY on miscount", () => {
-    const snapshots = [
-      snapshot("s-1", "2026-11-01", 10, 10),
-      snapshot("s-2", "2026-11-06", 15, 15),
-    ];
-
-    const result = calculateLiveSpeedflow(
       [],
-      snapshots,
-      new Date("2026-11-07T00:00:00.000Z"),
+      new Date("2026-11-02T12:00:00.000Z"),
     );
 
-    assert.equal(result.confidence, "CALIBRATED");
-    assert.equal(result.speedflowPerDay, 0);
-    assert.equal(result.hasCountDiscrepancy, true);
+    assert.equal(result.confidence, "ESTIMATED");
+    assert.equal(result.completedSegments, 1);
+    assert.equal(result.speedflowPerDay, 10);
+    assert.equal(result.todaysAmount, 15);
+  });
+
+  test("Option B silence cap slows silent positive stock without zeroing OUT_OF_STOCK", () => {
+    // Day 1: RESTOCK(10), Day 2: RESTOCK(10) -> rawSpeed = 10/day, todaysAmount = 10.
+    // On Day 22 (20 days of silence): capped at 10 / 20 = 0.5/day.
+    const restocks = [
+      restock("l-1", "2026-11-01", 10),
+      restock("l-2", "2026-11-02", 10),
+    ];
+    const silent = calculateLiveSpeedflow(
+      restocks,
+      [],
+      new Date("2026-11-22T12:00:00.000Z"),
+    );
+    assert.equal(silent.speedflowPerDay, 0.5);
+
+    // If todaysAmount is 0 (UPDATE_STOCK(0) on Day 5 after RESTOCK(10) on Day 1),
+    // speedflow stays 10 / 4 = 2.5/day even days later (no zeroing out!).
+    const outOfStock = calculateLiveSpeedflow(
+      [restock("l-1", "2026-11-01", 10)],
+      [snapshot("s-1", "2026-11-05", 0, 0)],
+      new Date("2026-11-15T12:00:00.000Z"),
+    );
+    assert.equal(outOfStock.speedflowPerDay, 2.5);
+    assert.equal(outOfStock.todaysAmount, 0);
+  });
+
+  test("WIB timezone: 01:00 WIB (18:00Z prior UTC day) includes today's WIB restock", () => {
+    // 2026-11-10 01:00 WIB === 2026-11-09T18:00:00.000Z
+    const restocks = [
+      restock("l-1", "2026-11-05", 10),
+      restock("l-2", "2026-11-10", 10),
+    ];
+    const result = calculateLiveSpeedflow(
+      restocks,
+      [],
+      new Date("2026-11-09T18:00:00.000Z"),
+    );
+    assert.equal(result.completedSegments, 1);
+    assert.equal(result.speedflowPerDay, 2); // 10 / 5 days
   });
 
   test("Orders backdated entries strictly by recordedAt ASC rather than createdAt", () => {
-    // s-backdated was created AFTER s-latest, but its recordedAt is earlier.
     const restocks = [
-      restock("line-late", "2026-11-05", 10, 100_000, "2026-11-20T00:00:00.000Z"),
+      restock("l-1", "2026-11-01", 10, 100_000, "2026-11-20T01:00:00.000Z"),
+      restock("l-2", "2026-11-05", 12, 120_000, "2026-11-05T01:00:00.000Z"),
     ];
     const snapshots = [
-      snapshot("s-latest", "2026-11-10", 5, 5, {
-        createdAt: "2026-11-10T01:00:00.000Z",
-      }),
-      snapshot("s-backdated", "2026-11-01", 10, 10, {
-        createdAt: "2026-11-20T01:00:00.000Z",
-      }),
+      snapshot("s-1", "2026-11-06", 4, 4, { createdAt: "2026-11-06T01:00:00.000Z" }),
     ];
+
+    const chain = buildSegmentChain(restocks, snapshots, "2026-11-06");
+    assert.deepEqual(
+      chain.segments.map((s) => [s.startDate, s.endDate, s.unitsSold]),
+      [
+        ["2026-11-01", "2026-11-05", 10],
+        ["2026-11-05", "2026-11-06", 8],
+      ],
+    );
+  });
+
+  test("Flags COUNT_DISCREPANCY when leftover exceeds previous segment sales", () => {
+    const restocks = [
+      restock("l-1", "2026-11-01", 10),
+      restock("l-2", "2026-11-02", 10),
+    ];
+    const snapshots = [snapshot("s-1", "2026-11-03", 25, 25)];
 
     const result = calculateLiveSpeedflow(
       restocks,
       snapshots,
-      new Date("2026-11-12T00:00:00.000Z"),
+      new Date("2026-11-03T12:00:00.000Z"),
     );
 
-    // 10 + 10 - 5 = 15 over 9 days
-    assert.equal(result.confidence, "CALIBRATED");
-    assert.equal(result.anchorSpanDays, 9);
-    assert.ok(Math.abs(result.speedflowPerDay - 15 / 9) < 1e-9);
+    assert.equal(result.hasCountDiscrepancy, true);
+    assert.equal(result.speedflowPerDay, 0);
   });
+});
 
-  test("Falls back to 14-day rolling window when >= 3 restocks exist in 14 days", () => {
-    const restocks = [
-      restock("l-1", "2026-11-05", 10),
-      restock("l-2", "2026-11-09", 12),
-      restock("l-3", "2026-11-13", 6),
+describe("FSN Classification & 24h Cooldown", () => {
+  test("Classifies NEW_ITEM, OUT_OF_STOCK, NEEDS_COUNT, DEAD_STOCK, SLOW_MOVING, FAST_MOVING, NORMAL", () => {
+    const now = new Date("2026-11-20T05:00:00.000Z"); // 2026-11-20 WIB
+
+    const makeEntry = (
+      itemId: string,
+      restocks: RestockEvent[],
+      snapshots: StockSnapshotRecord[],
+    ) => ({
+      itemId,
+      restocks,
+      snapshots,
+      speedflow: calculateLiveSpeedflow(restocks, snapshots, now),
+    });
+
+    const entries = [
+      // NEW_ITEM (< 7 days old)
+      makeEntry("new", [restock("n1", "2026-11-16", 10)], []),
+      // OUT_OF_STOCK (latest event is UPDATE_STOCK(0))
+      makeEntry(
+        "oos",
+        [restock("o1", "2026-11-01", 20)],
+        [snapshot("os1", "2026-11-10", 0, 0)],
+      ),
+      // NEEDS_COUNT (speedflow = 0, no recent opname)
+      makeEntry("needs", [restock("nc1", "2026-10-10", 5)], []),
+      // DEAD_STOCK (speedflow = 0, recent opname with stock > 0)
+      makeEntry("dead", [], [snapshot("d1", "2026-11-01", 12, 12)]),
+      // Active #1: SLOW_MOVING via DOH > 14 (20 + 10 = 30 sold / 10d = 3/day; 90 left on Nov 11 -> on Nov 20 est=63, DOH=21)
+      makeEntry(
+        "slow-doh",
+        [restock("sd1", "2026-11-01", 20), restock("sd2", "2026-11-10", 100)],
+        [snapshot("sd-s", "2026-11-11", 90, 90)],
+      ),
+      // Active #2: SLOW_MOVING via P20 and < 1.0/day (0.2/day)
+      makeEntry(
+        "slow-p20",
+        [restock("sp1", "2026-11-01", 2), restock("sp2", "2026-11-11", 2)],
+        [snapshot("sp-s", "2026-11-19", 0.2, 0.2)],
+      ),
+      // Active #3: NORMAL (3/day)
+      makeEntry(
+        "norm-1",
+        [restock("m1", "2026-11-10", 15), restock("m2", "2026-11-15", 15)],
+        [],
+      ),
+      // Active #4: NORMAL (4/day)
+      makeEntry(
+        "norm-2",
+        [restock("m3", "2026-11-10", 20), restock("m4", "2026-11-15", 20)],
+        [],
+      ),
+      // Active #5: FAST_MOVING via P80 (10/day, >= 7d old)
+      makeEntry(
+        "fast",
+        [restock("f1", "2026-11-10", 50), restock("f2", "2026-11-15", 50)],
+        [],
+      ),
     ];
 
-    const result = calculateLiveSpeedflow(
-      restocks,
-      [],
-      new Date("2026-11-15T00:00:00.000Z"),
-    );
-
-    assert.equal(result.confidence, "ESTIMATED");
-    assert.equal(result.windowDays, 14);
-    assert.equal(result.speedflowPerDay, 28 / 14);
-    assert.equal(result.sampleCount, 3);
+    const fsn = classifyStoreFsn(entries, now);
+    assert.equal(fsn.get("new")?.status, "NEW_ITEM");
+    assert.equal(fsn.get("oos")?.status, "OUT_OF_STOCK");
+    assert.equal(fsn.get("needs")?.status, "NEEDS_COUNT");
+    assert.equal(fsn.get("dead")?.status, "DEAD_STOCK");
+    assert.equal(fsn.get("slow-doh")?.status, "SLOW_MOVING");
+    assert.equal(fsn.get("slow-p20")?.status, "SLOW_MOVING");
+    assert.equal(fsn.get("norm-1")?.status, "NORMAL");
+    assert.equal(fsn.get("norm-2")?.status, "NORMAL");
+    assert.equal(fsn.get("fast")?.status, "FAST_MOVING");
   });
 
-  test("Widens rolling window to 30 days when < 3 restocks exist in 14 days", () => {
-    const restocks = [
-      restock("l-old", "2026-10-01", 100), // outside 30d window
-      restock("l-1", "2026-10-25", 15),
-      restock("l-2", "2026-11-10", 15),
-    ];
+  test("24-hour standalone opname cooldown returns expiry timestamp within 24h and null after", () => {
+    const snap = snapshot("s-1", "2026-11-10", 5, 5, {
+      createdAt: "2026-11-10T08:00:00.000Z",
+    });
 
-    const result = calculateLiveSpeedflow(
-      restocks,
-      [],
-      new Date("2026-11-15T00:00:00.000Z"),
+    assert.equal(
+      getNextOpnameAllowedAt([snap], new Date("2026-11-11T07:59:59.000Z")),
+      "2026-11-11T08:00:00.000Z",
     );
-
-    assert.equal(result.confidence, "ESTIMATED");
-    assert.equal(result.windowDays, 30);
-    assert.equal(result.speedflowPerDay, 30 / 30);
-    assert.equal(result.sampleCount, 2);
-  });
-
-  test("Falls back to rolling mode when latest anchor is older than 14 days", () => {
-    const restocks = [restock("l-1", "2026-11-25", 30)];
-    const staleSnapshots = [
-      snapshot("s-1", "2026-10-01", 10, 10),
-      snapshot("s-2", "2026-10-10", 1, 1),
-    ];
-
-    const result = calculateLiveSpeedflow(
-      restocks,
-      staleSnapshots,
-      new Date("2026-11-26T00:00:00.000Z"),
+    assert.equal(
+      getNextOpnameAllowedAt([snap], new Date("2026-11-11T08:00:00.000Z")),
+      null,
     );
-
-    assert.equal(result.confidence, "ESTIMATED");
-    assert.equal(result.windowDays, 30);
-    assert.equal(result.speedflowPerDay, 1);
   });
 });
 
@@ -212,16 +336,16 @@ describe("Mode 2: Retroactive Opname Audit", () => {
       receiptLineId: "l-end",
     });
     const restocks = [
-      restock("l-1", "2026-09-15", 20, 200_000), // 10,000/unit
-      restock("l-2", "2026-10-01", 20, 240_000), // 12,000/unit -> weighted avg = 11,000/unit
-      restock("l-end", "2026-10-16", 20, 300_000), // attached to sNew -> must be excluded!
+      restock("l-1", "2026-09-15", 20, 200_000),
+      restock("l-2", "2026-10-01", 20, 240_000),
+      restock("l-end", "2026-10-16", 20, 300_000),
     ];
 
     const audit = calculateOpnameAudit(sOld, sNew, restocks);
 
     assert.equal(audit.days, 45);
     assert.equal(audit.restockedQty, 40);
-    assert.equal(audit.actualUnitsOut, 45); // 10 + 40 - 5
+    assert.equal(audit.actualUnitsOut, 45);
     assert.equal(audit.auditSpeedflow, 1);
     assert.equal(audit.weightedAverageUnitCost, 11_000);
     assert.equal(audit.actualCOGS, 495_000);
@@ -245,10 +369,9 @@ describe("Mode 2: Retroactive Opname Audit", () => {
 
     const history = calculateOpnameAuditHistory([s3, s1, s2], restocks);
     assert.equal(history.length, 2);
-    // Newest first: [s2 -> s3] then [s1 -> s2]
-    assert.equal(history[0].actualUnitsOut, 20); // 25 + 0 - 5
+    assert.equal(history[0].actualUnitsOut, 20);
     assert.equal(history[0].auditSpeedflow, 4);
-    assert.equal(history[1].actualUnitsOut, 10); // 15 + 0 - 5 (l-2 excluded!)
+    assert.equal(history[1].actualUnitsOut, 10);
     assert.equal(history[1].auditSpeedflow, 2);
   });
 });

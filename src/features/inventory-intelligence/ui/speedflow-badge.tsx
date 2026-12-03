@@ -10,13 +10,10 @@ interface SpeedflowBadgeProps {
 
 export function SpeedflowBadge({ speedflow, baseUnit }: SpeedflowBadgeProps) {
   const isCalibrated = speedflow.confidence === "CALIBRATED";
-  const windowDays = speedflow.windowDays ?? 14;
-  const confidenceLabel = isCalibrated
-    ? "Terverifikasi"
-    : `Est. ${windowDays}h`;
+  const confidenceLabel = isCalibrated ? "Terverifikasi" : "Est. 30h";
   const confidenceHelp = isCalibrated
-    ? "Terverifikasi: kecepatan jual dihitung langsung dari selisih dua catatan stock opname terbaru (≤ 14 hari)."
-    : `Perkiraan: belum ada dua catatan stock opname terbaru (≤ 14 hari), sehingga dihitung dari total restock dalam ${windowDays} hari terakhir.`;
+    ? "Terverifikasi: kecepatan jual dihitung dari rangkaian restock & stock opname dalam 30 hari terakhir."
+    : "Perkiraan: belum ada catatan stock opname dalam 30 hari terakhir, sehingga dihitung dari riwayat restock 30 hari.";
 
   return (
     <div className="relative z-10 flex flex-wrap items-center gap-1.5 text-xs">
@@ -44,7 +41,7 @@ export function SpeedflowBadge({ speedflow, baseUnit }: SpeedflowBadgeProps) {
           Selisih hitung
           <InfoTooltip
             label="Selisih hitung"
-            text="Stok fisik terakhir lebih besar daripada stok awal ditambah restock. Kecepatan dijepit ke 0."
+            text="Sisa stok fisik lebih besar dari perkiraan segmen sebelumnya. Nilai terjual dijepit ke 0."
           />
         </span>
       )}

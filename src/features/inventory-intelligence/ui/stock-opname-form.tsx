@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { BaseUnit } from "../types/inventory";
@@ -12,19 +12,38 @@ interface StockOpnameFormProps {
   itemId: string;
   baseUnit: BaseUnit;
   defaultDate: string;
+  nextOpnameAllowedAt?: string | null;
 }
+
+const wibDateTimeFormatter = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 export function StockOpnameForm({
   itemId,
   baseUnit,
   defaultDate,
+  nextOpnameAllowedAt = null,
 }: StockOpnameFormProps) {
   const formId = useId();
   const [countedQty, setCountedQty] = useState("");
   const [recordedAt, setRecordedAt] = useState(defaultDate);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [cooldownUntil, setCooldownUntil] = useState<string | null>(
+    nextOpnameAllowedAt,
+  );
   const [isPending, startTransition] = useTransition();
+
+  const isCooldownActive = cooldownUntil !== null;
+  const formattedCooldown = cooldownUntil
+    ? `${wibDateTimeFormatter.format(new Date(cooldownUntil))} WIB`
+    : null;
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,6 +75,9 @@ export function StockOpnameForm({
         return;
       }
       setCountedQty("");
+      setCooldownUntil(
+        new Date(Date.parse(result.snapshot.createdAt) + 24 * 60 * 60 * 1000).toISOString(),
+      );
       setSuccess(
         result.audit
           ? "Stock opname tersimpan dan rekonsiliasi periode telah diperbarui."
@@ -80,6 +102,16 @@ export function StockOpnameForm({
         </div>
       </div>
 
+      {isCooldownActive && formattedCooldown && (
+        <p className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          <Clock aria-hidden="true" className="size-4 shrink-0" />
+          <span>
+            Stock opname barang ini sedang dalam jeda 24 jam. Dapat dicatat lagi setelah{" "}
+            <strong className="font-medium text-foreground">{formattedCooldown}</strong>.
+          </span>
+        </p>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <div className="space-y-1.5">
           <label
@@ -99,7 +131,7 @@ export function StockOpnameForm({
             placeholder="Contoh: 0 atau 12.5"
             value={countedQty}
             onChange={(event) => setCountedQty(event.currentTarget.value)}
-            disabled={isPending}
+            disabled={isPending || isCooldownActive}
           />
         </div>
 
@@ -117,11 +149,15 @@ export function StockOpnameForm({
             required
             value={recordedAt}
             onChange={(event) => setRecordedAt(event.currentTarget.value)}
-            disabled={isPending}
+            disabled={isPending || isCooldownActive}
           />
         </div>
 
-        <Button type="submit" disabled={isPending} className="min-h-10">
+        <Button
+          type="submit"
+          disabled={isPending || isCooldownActive}
+          className="min-h-10"
+        >
           {isPending ? "Menyimpan..." : "Simpan opname"}
         </Button>
       </div>

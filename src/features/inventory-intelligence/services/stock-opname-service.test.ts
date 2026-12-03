@@ -11,6 +11,7 @@ import {
 let existingItems = new Set<string>();
 let snapshots: StockSnapshotRecord[] = [];
 let purchaseHistory: ItemPurchaseHistory | null = null;
+let mockCreatedAt = "2026-11-01T10:00:00.000Z";
 
 mock.module(
   pathToFileURL(
@@ -34,7 +35,7 @@ mock.module(
           countedQty: input.countedQty,
           postEventStock: input.countedQty,
           recordedAt: input.recordedAt.toISOString(),
-          createdAt: new Date("2026-11-27T10:00:00.000Z").toISOString(),
+          createdAt: mockCreatedAt,
         };
         snapshots.push(record);
         return record;
@@ -66,6 +67,7 @@ const ITEM_ID = "11111111-1111-4111-8111-111111111111";
 beforeEach(() => {
   existingItems = new Set([ITEM_ID]);
   snapshots = [];
+  mockCreatedAt = "2026-11-01T10:00:00.000Z";
   purchaseHistory = {
     itemId: ITEM_ID,
     name: "Gula Pasir",
@@ -98,28 +100,60 @@ test("rejects opname for an item not in the active business", async () => {
   );
 });
 
-test("first opname creates anchor with null audit; second opname with 0 triggers reconciliation", async () => {
+test("first opname creates anchor with null audit; second opname with 0 after 24h triggers reconciliation", async () => {
   const { recordStandaloneStockOpname } = await service;
 
-  const first = await recordStandaloneStockOpname(actor, {
-    itemId: ITEM_ID,
-    countedQty: 10,
-    recordedAt: "2026-11-01",
-  });
+  const first = await recordStandaloneStockOpname(
+    actor,
+    { itemId: ITEM_ID, countedQty: 10, recordedAt: "2026-11-01" },
+    new Date("2026-11-01T10:00:00.000Z"),
+  );
   assert.equal(first.snapshot.countedQty, 10);
   assert.equal(first.snapshot.postEventStock, 10);
   assert.equal(first.audit, null);
 
-  const second = await recordStandaloneStockOpname(actor, {
-    itemId: ITEM_ID,
-    countedQty: 0,
-    recordedAt: "2026-11-11",
-  });
+  mockCreatedAt = "2026-11-11T10:00:00.000Z";
+  const second = await recordStandaloneStockOpname(
+    actor,
+    { itemId: ITEM_ID, countedQty: 0, recordedAt: "2026-11-11" },
+    new Date("2026-11-11T10:00:00.000Z"),
+  );
   assert.equal(second.snapshot.countedQty, 0);
   assert.equal(second.snapshot.postEventStock, 0);
   assert.ok(second.audit);
-  // 10 initial + 10 restocked on Nov 5 - 0 remaining = 20 units over 10 days = 2/day
   assert.equal(second.audit.actualUnitsOut, 20);
   assert.equal(second.audit.auditSpeedflow, 2);
   assert.equal(second.audit.actualCOGS, 300_000);
+});
+
+test("enforces 24-hour cooldown and rejects duplicate standalone opname date", async () => {
+  const { recordStandaloneStockOpname } = await service;
+
+  await recordStandaloneStockOpname(
+    actor,
+    { itemId: ITEM_ID, countedQty: 10, recordedAt: "2026-11-01" },
+    new Date("2026-11-01T10:00:00.000Z"),
+  );
+
+  // Within 24h -> blocked by cooldown
+  await assert.rejects(
+    () =>
+      recordStandaloneStockOpname(
+        actor,
+        { itemId: ITEM_ID, countedQty: 8, recordedAt: "2026-11-02" },
+        new Date("2026-11-02T09:59:59.000Z"),
+      ),
+    /24 jam/,
+  );
+
+  // After 24h, but same recordedAt date -> rejected as duplicate date
+  await assert.rejects(
+    () =>
+      recordStandaloneStockOpname(
+        actor,
+        { itemId: ITEM_ID, countedQty: 8, recordedAt: "2026-11-01" },
+        new Date("2026-11-03T10:00:00.000Z"),
+      ),
+    /tanggal ini sudah tercatat/,
+  );
 });

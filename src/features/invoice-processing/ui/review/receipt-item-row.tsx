@@ -10,6 +10,7 @@ import {
   calculateNetLineTotal,
   type ReceiptItemFieldErrors,
 } from "../../core/receipt-review-rules";
+import { convertToBaseUnit } from "../../core/receipt-line-rules";
 import { formatRupiah } from "@/lib/utils/format";
 import type { ReceiptCatalogItem, ScanReceiptItem } from "../../types/scan";
 
@@ -34,7 +35,7 @@ function ReceiptItemRow({
     : undefined;
   const stockUnitHint = matchedCatalogItem
     ? matchedCatalogItem.baseUnit.toLowerCase()
-    : item.unit.trim() || "pcs";
+    : convertToBaseUnit(1, item.unit).baseUnit.toLowerCase();
 
   return (
     <div className={cn("min-w-0 space-y-4", className)}>

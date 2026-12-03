@@ -21,12 +21,13 @@ export const alertPreferencesSchema = z.object({
   priceIncreaseThresholdPercent: z.number().min(1).max(100),
   priceIncreaseAlertsEnabled: z.boolean(),
   slowMovingAlertsEnabled: z.boolean(),
-  /** Extra time (as % of the expected run-out time) before an item counts as slowing. */
+  /** Legacy field kept optional for backward compatibility without a schema migration. */
   slowMovingGracePercent: z
     .number({ error: "Toleransi harus berupa angka." })
     .int("Toleransi harus bilangan bulat.")
     .min(0, "Toleransi minimal 0%.")
-    .max(300, "Toleransi maksimal 300%."),
+    .max(300, "Toleransi maksimal 300%.")
+    .optional(),
 });
 export type BusinessProfileInput = z.infer<typeof businessProfileSchema>;
 export type AlertPreferences = z.infer<typeof alertPreferencesSchema>;
@@ -38,6 +39,7 @@ export interface Actor {
 export interface Business extends BusinessProfileInput, AlertPreferences {
   id: string;
   profileImageUrl: string | null;
+  slowMovingGracePercent: number;
 }
 export interface Membership {
   id: string;

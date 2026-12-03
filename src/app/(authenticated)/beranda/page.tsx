@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 import { getBusinessWorkspace } from "@/features/business-management/ui/queries";
 import { getDashboard } from "@/features/business-finance/ui/queries";
-import { SummaryCards, MovementRanking, CompositionChart } from "@/features/business-finance/ui/dashboard-sections";
+import { SummaryCards, CompositionChart } from "@/features/business-finance/ui/dashboard-sections";
 import { CashFlowChart } from "@/features/business-finance/ui/daily-chart";
 import { DashboardPeriodFilter } from "@/features/business-finance/ui/dashboard-period-filter";
+import { getActiveBusinessItemMovements } from "@/features/inventory-intelligence/ui/queries";
+import { SpeedflowMovementRanking } from "@/features/inventory-intelligence/ui/speedflow-movement-ranking";
 
 export const instant = false;
 
@@ -12,7 +14,10 @@ export default async function BerandaPage({ searchParams }: PageProps<"/beranda"
   if (!active) return null;
   if (active.role !== "OWNER") redirect("/scan");
   const { start, end } = await searchParams;
-  const { data, period, error } = await getDashboard({ start, end });
+  const [{ data, period, error }, movements] = await Promise.all([
+    getDashboard({ start, end }),
+    getActiveBusinessItemMovements(),
+  ]);
   const custom = start !== undefined || end !== undefined;
   const format = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const label = data ? format.formatRange(new Date(period.start), new Date(period.end)) : null;
@@ -31,7 +36,7 @@ export default async function BerandaPage({ searchParams }: PageProps<"/beranda"
           <SummaryCards data={data} />
           <CashFlowChart cashFlow={data.cashFlow} chartInterval={data.chartInterval} />
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(16rem,1fr)]">
-            <MovementRanking items={data.ranking} />
+            <SpeedflowMovementRanking items={movements} />
             <div className="space-y-5">
               <CompositionChart title="Komposisi pemasukan" parts={data.channels} />
               <CompositionChart title="Pengeluaran per kategori barang" parts={data.categories} />

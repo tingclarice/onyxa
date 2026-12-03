@@ -39,18 +39,42 @@ export interface RestockEvent {
 
 export type SpeedflowConfidence = "CALIBRATED" | "ESTIMATED";
 
-/** Live operational velocity (Mode 1). */
+export type FsnStatus =
+  | "NEW_ITEM"
+  | "OUT_OF_STOCK"
+  | "NEEDS_COUNT"
+  | "DEAD_STOCK"
+  | "SLOW_MOVING"
+  | "FAST_MOVING"
+  | "NORMAL";
+
+export interface FsnClassification {
+  status: FsnStatus;
+  recommendedAction: string | null;
+}
+
+export interface SpeedflowSegment {
+  startDate: string;
+  endDate: string;
+  days: number;
+  unitsSold: number;
+  hasCountDiscrepancy: boolean;
+}
+
+/** Live operational velocity (Mode 1: Unified 30-day Segment-Chain). */
 export interface SpeedflowResult {
   speedflowPerDay: number;
   confidence: SpeedflowConfidence;
-  /** Set when confidence === "ESTIMATED". */
-  windowDays?: 14 | 30;
-  /** Set when confidence === "CALIBRATED". */
-  anchorSpanDays?: number;
-  /** True when a miscount produced negative units sold and was clamped to 0. */
+  windowDays: 30;
+  todaysAmount: number | null;
+  estCurrentStock: number | null;
+  daysOnHand: number | null;
+  daysSinceLastEvent: number | null;
+  lastEventDate: string | null;
+  firstEventDate: string | null;
   hasCountDiscrepancy: boolean;
-  /** Number of restocks (estimated) or anchors (calibrated) used. */
-  sampleCount: number;
+  completedSegments: number;
+  segments: SpeedflowSegment[];
 }
 
 /** Retroactive anchor-to-anchor reconciliation (Mode 2: unit & COGS). */
@@ -138,7 +162,7 @@ export interface ItemMovement {
   name: string;
   baseUnit: BaseUnit;
   lastPurchase: LastPurchaseDetails | null;
-  status: MovementStatus;
+  fsn: FsnClassification;
   speedflow: SpeedflowResult;
 }
 
@@ -149,6 +173,8 @@ export interface ItemMovementDetail extends ItemMovement {
   snapshots: StockSnapshotRecord[];
   /** Retroactive anchor-to-anchor reconciliations, newest first. */
   audits: OpnameAuditResult[];
+  /** ISO-8601 timestamp when the next standalone opname is allowed, or null if ready. */
+  nextOpnameAllowedAt: string | null;
 }
 
 /** What the home-screen warning card needs. */

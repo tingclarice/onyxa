@@ -5,14 +5,17 @@ import type { DashboardFilter } from "../types/finance";
 import { resolveDashboardPeriod } from "../core/dashboard-period";
 import { buildPeriodDashboard } from "../core/finance-rules";
 
-mock.module("@/features/business-management/server", { namedExports: {
+mock.module("@/features/business-management/ui/queries", { namedExports: {
   getBusinessWorkspace: async () => ({ active: { role: "OWNER", business: { name: "Kantin" } } }),
 } });
 const getDashboard = mock.fn(async (filter: DashboardFilter) => {
   const { period, error } = resolveDashboardPeriod(filter, "2026-11-22");
   return { period, error, data: error ? null : buildPeriodDashboard(period, [], []) };
 });
-mock.module("@/features/business-finance/server", { namedExports: { getDashboard } });
+mock.module("@/features/business-finance/ui/queries", { namedExports: { getDashboard } });
+mock.module("@/features/inventory-intelligence/ui/queries", { namedExports: {
+  getActiveBusinessItemMovements: async () => [],
+} });
 
 test("the owner can open a filtered dashboard URL, reset it, and correct invalid dates", async () => {
   const { default: Page } = await import("@/app/(authenticated)/beranda/page");

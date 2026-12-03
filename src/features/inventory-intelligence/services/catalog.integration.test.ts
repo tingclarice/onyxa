@@ -19,7 +19,7 @@ test("manual items share identity with receipt lines and stay inside their busin
     const email = randomUUID() + "@example.invalid";
     const user = await db.user.create({ data: { email, name: "Test", passwordHash: "unused" } });
     const member = await db.businessMember.create({ data: { email, businessId: business.id, userId: user.id, role: "STAFF" } });
-    const list = () => getItemMovements(business.id, { gracePercent: 20 });
+    const list = () => getItemMovements(business.id);
     const original = { name: "Susu  Cokelat", baseUnit: "PCS" } as const;
     await saveCatalogItem(business.id, null, original);
     const [item] = await list();

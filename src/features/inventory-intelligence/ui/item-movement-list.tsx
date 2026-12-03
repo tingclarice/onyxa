@@ -58,9 +58,9 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
                     </>
                   ) : <span className="text-muted-foreground">Belum ada pembelian</span>}
                 </td>
-                <td className="px-4 py-3" title={describeMovement(item.status)}>
+                <td className="px-4 py-3" title={describeMovement(item)}>
                   <div className="space-y-1.5">
-                    <MovementBadge status={item.status} />
+                    <MovementBadge fsn={item.fsn} />
                     <SpeedflowBadge speedflow={item.speedflow} baseUnit={item.baseUnit} />
                   </div>
                 </td>

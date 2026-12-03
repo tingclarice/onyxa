@@ -11,14 +11,12 @@ import {
   getSlowingItems,
 } from "../services/movement-service";
 
-// Reads for app/ pages. The business and its grace % come from the trusted session.
+// Reads for app/ pages. The active business comes from the trusted session.
 
-/** All items of the active business with their status (for /barang). */
+/** All items of the active business with their speedflow and FSN status (for /barang and /beranda). */
 export async function getActiveBusinessItemMovements(): Promise<ItemMovement[]> {
   const { membership } = await requireActiveBusiness();
-  return getItemMovements(membership.businessId, {
-    gracePercent: membership.business.slowMovingGracePercent,
-  });
+  return getItemMovements(membership.businessId);
 }
 
 /** One item of the active business (for /barang/[id]). Null when not found. */
@@ -26,19 +24,15 @@ export async function getActiveBusinessItemDetail(
   itemId: string,
 ): Promise<ItemMovementDetail | null> {
   const { membership } = await requireActiveBusiness();
-  return getItemMovementDetail(membership.businessId, itemId, {
-    gracePercent: membership.business.slowMovingGracePercent,
-  });
+  return getItemMovementDetail(membership.businessId, itemId);
 }
 
-/** Slowing items for the home-screen warning card, respecting the alert setting. */
+/** Slowing/dead-stock items for warning lists, respecting the alert setting. */
 export async function getActiveBusinessSlowMovingWarnings(): Promise<SlowMovingWarnings> {
   const { membership } = await requireActiveBusiness();
   const business = membership.business;
   if (!business.slowMovingAlertsEnabled) return { enabled: false, slowingItems: [] };
 
-  const slowingItems = await getSlowingItems(business.id, {
-    gracePercent: business.slowMovingGracePercent,
-  });
+  const slowingItems = await getSlowingItems(business.id);
   return { enabled: true, slowingItems };
 }
