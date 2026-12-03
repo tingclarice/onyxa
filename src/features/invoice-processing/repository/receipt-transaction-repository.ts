@@ -51,11 +51,24 @@ export async function findTransactionForBusiness(
     select: {
       supplierName: true, receiptNumber: true, receiptDate: true, dueDate: true, discount: true,
       tax: true, shippingFee: true, serviceFee: true, notes: true, total: true, imageUrl: true,
-      confirmedAt: true, createdAt: true, paidAt: true,
-      createdBy: { select: { user: { select: { name: true, email: true } } } },
+      confirmedAt: true, createdAt: true, paidAt: true, createdByMemberId: true,
     },
   });
   if (!row) return null;
+  let createdByName: string | null = null;
+  if (row.createdByMemberId) {
+    const member = await db.businessMember.findFirst({
+      where: { businessId, id: row.createdByMemberId },
+      select: { userId: true, email: true },
+    });
+    if (member) {
+      const user = await db.user.findUnique({
+        where: { id: member.userId },
+        select: { name: true, email: true },
+      });
+      createdByName = user?.name?.trim() || user?.email || member.email || null;
+    }
+  }
   const lines: TransactionDetail["lines"] = [];
   for (let skip = 0; ; skip += BATCH_SIZE) {
     const batch = await db.receiptLine.findMany({
@@ -96,7 +109,7 @@ export async function findTransactionForBusiness(
     total: row.total.toNumber(),
     subtotal: lines.reduce((sum, line) => sum + Math.round(line.lineTotal * 100), 0) / 100,
     imageUrl: row.imageUrl,
-    createdByName: row.createdBy?.user?.name?.trim() || row.createdBy?.user?.email || null,
+    createdByName,
     confirmedAt: (row.confirmedAt ?? row.createdAt)?.toISOString() ?? null,
     paidAt: row.paidAt?.toISOString() ?? null,
     lines,
