@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { getBusinessWorkspace } from "@/features/business-management/server";
-import { getDashboard } from "@/features/business-finance/server";
+import { getBusinessWorkspace } from "@/features/business-management/ui/queries";
+import { getDashboard } from "@/features/business-finance/ui/queries";
 import { SummaryCards, MovementRanking, CompositionChart } from "@/features/business-finance/ui/dashboard-sections";
 import { CashFlowChart } from "@/features/business-finance/ui/daily-chart";
 import { DashboardPeriodFilter } from "@/features/business-finance/ui/dashboard-period-filter";

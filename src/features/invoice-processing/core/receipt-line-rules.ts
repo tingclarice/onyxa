@@ -4,21 +4,22 @@ import type { BaseUnit, ScanReceiptItem } from "../types/scan";
 // Purchases are compared in three base units: KG, LITER and PCS.
 
 /** How each written unit converts to a base unit. Anything not listed counts as PCS. */
-const UNIT_CONVERSIONS: Record<string, { baseUnit: BaseUnit; factor: number }> = {
-  kg: { baseUnit: "KG", factor: 1 },
-  kilo: { baseUnit: "KG", factor: 1 },
-  kilogram: { baseUnit: "KG", factor: 1 },
-  g: { baseUnit: "KG", factor: 0.001 },
-  gr: { baseUnit: "KG", factor: 0.001 },
-  gram: { baseUnit: "KG", factor: 0.001 },
-  ons: { baseUnit: "KG", factor: 0.1 },
-  l: { baseUnit: "LITER", factor: 1 },
-  lt: { baseUnit: "LITER", factor: 1 },
-  ltr: { baseUnit: "LITER", factor: 1 },
-  liter: { baseUnit: "LITER", factor: 1 },
-  litre: { baseUnit: "LITER", factor: 1 },
-  ml: { baseUnit: "LITER", factor: 0.001 },
-};
+const UNIT_CONVERSIONS: Record<string, { baseUnit: BaseUnit; factor: number }> =
+  {
+    kg: { baseUnit: "KG", factor: 1 },
+    kilo: { baseUnit: "KG", factor: 1 },
+    kilogram: { baseUnit: "KG", factor: 1 },
+    g: { baseUnit: "KG", factor: 0.001 },
+    gr: { baseUnit: "KG", factor: 0.001 },
+    gram: { baseUnit: "KG", factor: 0.001 },
+    ons: { baseUnit: "KG", factor: 0.1 },
+    l: { baseUnit: "LITER", factor: 1 },
+    lt: { baseUnit: "LITER", factor: 1 },
+    ltr: { baseUnit: "LITER", factor: 1 },
+    liter: { baseUnit: "LITER", factor: 1 },
+    litre: { baseUnit: "LITER", factor: 1 },
+    ml: { baseUnit: "LITER", factor: 0.001 },
+  };
 
 /** Names are matched lowercased, trimmed, with single spaces. */
 export function normalizeNameKey(name: string): string {
@@ -27,7 +28,10 @@ export function normalizeNameKey(name: string): string {
 
 /** The catalog item name for a line: the matched name, otherwise the name on the receipt. */
 export function chooseItemName(line: ScanReceiptItem): string {
-  return (line.matched_item ?? line.proposed_name ?? line.raw_name).trim() || line.raw_name.trim();
+  return (
+    (line.matched_item ?? line.proposed_name ?? line.raw_name).trim() ||
+    line.raw_name.trim()
+  );
 }
 
 /**

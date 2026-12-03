@@ -1,6 +1,6 @@
 import { ReceiptScanner } from "@/features/invoice-processing/ui/receipt-scanner";
 
-import { getMyScanDrafts } from "@/features/invoice-processing/server";
+import { getMyScanDrafts } from "@/features/invoice-processing/ui/queries";
 
 export const instant = false;
 export default async function ScanPage() {

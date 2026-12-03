@@ -24,12 +24,21 @@ export async function extractReceiptFromImageUrl(
   try {
     image = await dependencies.imageSource.load(imageUrl);
   } catch (error) {
-    console.warn("[receipt-scan]", { ref, stage: "cloudinary.download", outcome: "failed",
-      durationMs: Math.round(performance.now() - start) });
+    console.warn("[receipt-scan]", {
+      ref,
+      stage: "cloudinary.download",
+      outcome: "failed",
+      durationMs: Math.round(performance.now() - start),
+    });
     throw error;
   }
-  console.info("[receipt-scan]", { ref, stage: "cloudinary.download", outcome: "ok",
-    durationMs: Math.round(performance.now() - start), bytes: image.bytes.byteLength });
+  console.info("[receipt-scan]", {
+    ref,
+    stage: "cloudinary.download",
+    outcome: "ok",
+    durationMs: Math.round(performance.now() - start),
+    bytes: image.bytes.byteLength,
+  });
   return extractReceipt(image, dependencies.extractor, ref, catalog);
 }
 

@@ -217,15 +217,6 @@ export function ReceiptScanner({ drafts }: { drafts: Promise<ReceiptDraftSummary
         aria-labelledby="scan-upload-title"
         className="space-y-5 rounded-2xl border bg-card p-4 sm:p-6"
       >
-        <div className="flex items-start gap-3 rounded-xl bg-muted p-4">
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-5 shrink-0 text-accent"
-          />
-          <p className="text-base leading-6">
-            Foto tegak, pastikan cahaya cukup dan semua tulisan terlihat.
-          </p>
-        </div>
 
         <div className="space-y-3">
           <h2 id="scan-upload-title" className="text-lg font-semibold">

@@ -1,7 +1,7 @@
 import { ReceiptReviewForm } from "@/features/invoice-processing/ui/receipt-review-form";
 
 import { z } from "zod";
-import { getActiveReceiptCatalog, getMyScanDraft } from "@/features/invoice-processing/server";
+import { getActiveReceiptCatalog, getMyScanDraft } from "@/features/invoice-processing/ui/queries";
 
 /**
  * /scan/review?receiptId=… — check and correct one scanned receipt.

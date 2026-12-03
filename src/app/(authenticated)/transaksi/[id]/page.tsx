@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
-import { getActiveBusinessTransaction } from "@/features/invoice-processing/server";
+import { getActiveBusinessTransaction } from "@/features/invoice-processing/ui/queries";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const instant = false;

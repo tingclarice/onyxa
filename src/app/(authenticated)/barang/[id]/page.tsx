@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { requireBusinessOwner } from "@/features/business-management/server";
+import { requireBusinessOwner } from "@/features/business-management/ui/queries";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
-import { getActiveBusinessItemDetail } from "@/features/inventory-intelligence/server";
+import { getActiveBusinessItemDetail } from "@/features/inventory-intelligence/ui/queries";
 import { DeleteItemButton } from "@/features/inventory-intelligence/ui/delete-item-button";
 import { MovementExplanation } from "@/features/inventory-intelligence/ui/movement-explanation";
 import { OpnameAuditSection } from "@/features/inventory-intelligence/ui/opname-audit-section";
 import { unitLabel } from "@/features/inventory-intelligence/ui/movement-format";
-import { getActiveBusinessItemPriceDetail } from "@/features/procurement-pricing/server";
+import { getActiveBusinessItemPriceDetail } from "@/features/procurement-pricing/ui/queries";
 import { ItemPriceAnalysis } from "@/features/procurement-pricing/ui/item-price-analysis";
 
 // Reads the active business from the session, so it renders on the server per request.

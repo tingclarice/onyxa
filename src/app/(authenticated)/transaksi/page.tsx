@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getActiveBusinessTransactions } from "@/features/invoice-processing/server";
+import { getActiveBusinessTransactions } from "@/features/invoice-processing/ui/queries";
 import { ReceiptTransactions } from "@/features/invoice-processing/ui/receipt-transactions";
 
 export const instant = false;

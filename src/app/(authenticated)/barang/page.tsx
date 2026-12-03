@@ -1,7 +1,7 @@
-import { requireActiveBusiness } from "@/features/business-management/server";
-import { getActiveBusinessItemMovements } from "@/features/inventory-intelligence/server";
+import { requireActiveBusiness } from "@/features/business-management/ui/queries";
+import { getActiveBusinessItemMovements } from "@/features/inventory-intelligence/ui/queries";
 import { ItemMovementList } from "@/features/inventory-intelligence/ui/item-movement-list";
-import { getActiveBusinessItemPrices } from "@/features/procurement-pricing/server";
+import { getActiveBusinessItemPrices } from "@/features/procurement-pricing/ui/queries";
 import { PriceVarianceBadge } from "@/features/procurement-pricing/ui/price-variance-badge";
 import { formatRupiah } from "@/lib/utils/format";
 

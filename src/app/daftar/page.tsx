@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/features/auth/server";
+import { getCurrentUser } from "@/features/auth/ui/session";
 import { AuthForm } from "@/features/auth/ui/auth-form";
 
 /** /daftar — create an account (redirects to /beranda when already signed in). */

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getSettlementHistory } from "@/features/business-finance/server";
+import { getSettlementHistory } from "@/features/business-finance/ui/queries";
 import { SettlementForm } from "@/features/business-finance/ui/settlement-form";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
