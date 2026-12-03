@@ -17,8 +17,13 @@ mock.module("next/navigation", { namedExports: {
   useRouter: () => ({}),
   notFound: () => { throw new Error("404"); },
 } });
-mock.module("@/features/invoice-processing/server", {
-  namedExports: { getActiveBusinessTransaction: async (requested: string) => requested === id ? receipt : null },
+let currentDrafts: { id: string }[] = [];
+mock.module("@/features/invoice-processing/ui/queries", {
+  namedExports: {
+    getActiveBusinessTransaction: async (requested: string) => requested === id ? receipt : null,
+    getActiveBusinessTransactions: async () => [],
+    getMyScanDrafts: async () => ({ drafts: Promise.resolve(currentDrafts), memberId: "m1" }),
+  },
 });
 
 test("transaction rows link to the detail page, show payment status, and render PAY action when unpaid", async () => {
@@ -54,4 +59,19 @@ test("detail shows purchased items, discounts, final total and the available rec
   const scanned = renderToStaticMarkup(await Page({ params }));
   assert.ok(scanned.includes(`src="${receipt.imageUrl}"`));
   await assert.rejects(Page({ params: Promise.resolve({ id: "00000000-0000-4000-8000-000000000000" }) }), /404/);
+});
+
+test("transaksi page shows draft count badge on Scan nota button without a draft banner", async () => {
+  const { default: TransaksiPage } = await import("@/app/(authenticated)/transaksi/page");
+  currentDrafts = [{ id: "d1" }, { id: "d2" }];
+  const withDrafts = renderToStaticMarkup(await TransaksiPage());
+  assert.doesNotMatch(withDrafts, /belum selesai ditinjau/);
+  assert.doesNotMatch(withDrafts, /Lanjutkan review/);
+  assert.match(withDrafts, /aria-label="Scan nota, 2 draft nota"/);
+  assert.match(withDrafts, />2<\/span>/);
+
+  currentDrafts = [];
+  const withoutDrafts = renderToStaticMarkup(await TransaksiPage());
+  assert.doesNotMatch(withoutDrafts, /draft nota/);
+  assert.doesNotMatch(withoutDrafts, />0<\/span>/);
 });
