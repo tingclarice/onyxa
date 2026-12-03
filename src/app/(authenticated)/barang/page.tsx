@@ -15,13 +15,33 @@ export default async function BarangPage() {
     getActiveBusinessItemPrices(),
   ]);
 
+  const attentionCount = items.filter(
+    (item) =>
+      item.fsn.status === "DEAD_STOCK" || item.fsn.status === "SLOW_MOVING",
+  ).length;
+  const priceUpCount = priceSummaries.filter(
+    (price) =>
+      price.purchaseCount >= 2 &&
+      (price.alertLevel === "CRITICAL" || price.alertLevel === "WARNING"),
+  ).length;
+  const needsCount = items.filter(
+    (item) => item.fsn.status === "NEEDS_COUNT",
+  ).length;
+  const fastCount = items.filter(
+    (item) => item.fsn.status === "FAST_MOVING",
+  ).length;
+
+  const summaryCards = [
+    ["Perlu perhatian", `${attentionCount} barang`, "Stok lambat atau tidak bergerak"],
+    ["Harga naik", `${priceUpCount} barang`, "Harga beli naik dari biasanya"],
+    ["Perlu hitung", `${needsCount} barang`, "Belum ada stok terkonfirmasi"],
+    ["Laku cepat", `${fastCount} barang`, "Barang paling cepat terjual"],
+  ];
+
   const priceCells = Object.fromEntries(priceSummaries.filter((price) => price.purchaseCount > 0).map((price) => [
     price.itemId,
     <div key={price.itemId} className="space-y-1">
       <PriceVarianceBadge alertLevel={price.alertLevel} variancePercent={price.latestVariancePercent} purchaseCount={price.purchaseCount} />
-      {price.previousEmaUnitPrice !== null && (
-        <p className="text-xs text-muted-foreground">EMA {formatRupiah(price.previousEmaUnitPrice)}/{price.normalizedUnit.toLowerCase()}</p>
-      )}
       {price.cheapestAlternative && (
         <p className="text-xs text-muted-foreground">
           Lebih murah di {price.cheapestAlternative.recommendedSupplierName} · {formatRupiah(price.cheapestAlternative.recommendedLatestUnitPrice)}/{price.cheapestAlternative.normalizedUnit.toLowerCase()}
@@ -40,6 +60,16 @@ export default async function BarangPage() {
           Kelola katalog barang dan pantau harga beli serta pergerakan setiap barang.
         </p>
       </header>
+
+      <dl className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {summaryCards.map(([label, value, note]) => (
+          <div key={label} className="rounded-2xl border bg-card p-4">
+            <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
+            <dd className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
+            <dd className="mt-1 text-xs text-muted-foreground">{note}</dd>
+          </div>
+        ))}
+      </dl>
 
       <ItemMovementList items={items} priceCells={priceCells} canOpenDetail={membership.role === "OWNER"} />
     </div>

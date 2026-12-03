@@ -2,7 +2,7 @@ import type { ItemMovementDetail } from "../types/inventory";
 import { MovementBadge } from "./movement-badge";
 import { formatDays, formatPerDay, formatQuantity } from "./movement-format";
 
-/** Item page: unified 30-day Speedflow & FSN metrics behind the badges, in plain words. */
+/** Item page: plain-language movement & stock metrics behind the badges. */
 export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
   const { fsn, speedflow, baseUnit } = item;
   const confidenceText =
@@ -18,7 +18,7 @@ export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="movement-title" className="text-lg font-semibold">
-          Ringkasan Pergerakan &amp; FSN
+          Pergerakan Barang
         </h2>
         <MovementBadge fsn={fsn} />
       </div>
@@ -38,16 +38,12 @@ export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
           }
         />
         <Fact
-          label="Perkiraan habis (DOH)"
+          label="Stok cukup untuk"
           value={speedflow.daysOnHand !== null ? formatDays(speedflow.daysOnHand) : "—"}
-        />
-        <Fact
-          label="Segmen selesai (30 hari)"
-          value={`${speedflow.completedSegments} segmen`}
         />
         {fsn.recommendedAction && (
           <Fact
-            label="Rekomendasi tindakan"
+            label="Saran tindakan"
             value={fsn.recommendedAction}
             highlight={highlightAction}
           />

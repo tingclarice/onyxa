@@ -11,16 +11,22 @@ import {
 } from "./price-variance-badge";
 
 /**
- * Full Procurement Pricing & Purchase Price Variance (PPV) analysis section
- * displayed on the Item Detail page (/barang/[id]).
+ * Plain-language purchase price analysis section displayed on /barang/[id].
  */
 export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
   const unitDisplay = detail.normalizedUnit.toLowerCase();
   const alt = detail.cheapestAlternative;
+  const minPrice =
+    detail.series.length > 0
+      ? Math.min(...detail.series.map((s) => s.unitPrice))
+      : null;
+  const maxPrice =
+    detail.series.length > 0
+      ? Math.max(...detail.series.map((s) => s.unitPrice))
+      : null;
 
   return (
     <div className="space-y-6">
-      {/* 1. Summary Card: Current Normalized Unit Price vs. EMA Baseline Cost */}
       <section
         aria-labelledby="pricing-summary-heading"
         className="space-y-4 rounded-2xl border bg-card p-5 sm:p-6"
@@ -31,11 +37,11 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
               id="pricing-summary-heading"
               className="text-lg font-semibold"
             >
-              Analisis Harga Beli & Baseline EMA
+              Ringkasan Harga Beli
             </h2>
             <p className="text-sm text-muted-foreground">
-              Perbandingan harga beli per {unitDisplay} terhadap rata-rata
-              bergerak eksponensial (EMA α = 0,25)
+              Perbandingan harga beli per {unitDisplay} berdasarkan riwayat nota
+              tersimpan.
             </p>
           </div>
           <PriceVarianceBadge
@@ -53,7 +59,7 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
           <dl className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-muted/40 p-4">
               <dt className="text-sm text-muted-foreground">
-                Harga Satuan Terakhir
+                Harga Terakhir
               </dt>
               <dd className="mt-1 text-xl font-bold tabular-nums">
                 {formatRupiah(detail.latestUnitPrice)}
@@ -70,25 +76,29 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
             </div>
 
             <div className="rounded-xl bg-muted/40 p-4">
-              <dt className="text-sm text-muted-foreground">
-                Baseline EMA Sebelumnya
-              </dt>
+              <dt className="text-sm text-muted-foreground">Rentang Harga</dt>
               <dd className="mt-1 text-xl font-bold tabular-nums">
-                {detail.previousEmaUnitPrice !== null
-                  ? formatRupiah(detail.previousEmaUnitPrice)
-                  : "-"}
-                <span className="ml-1 text-sm font-normal text-muted-foreground">
-                  /{unitDisplay}
-                </span>
+                {minPrice !== null && maxPrice !== null ? (
+                  <>
+                    {minPrice === maxPrice
+                      ? formatRupiah(minPrice)
+                      : `${formatRupiah(minPrice)} – ${formatRupiah(maxPrice)}`}
+                    <span className="ml-1 text-sm font-normal text-muted-foreground">
+                      /{unitDisplay}
+                    </span>
+                  </>
+                ) : (
+                  "—"
+                )}
               </dd>
               <p className="mt-1 text-xs text-muted-foreground">
-                Acuan deteksi lonjakan harga (PPV)
+                Terendah – tertinggi dari {detail.purchaseCount} pembelian
               </p>
             </div>
 
             <div className="rounded-xl bg-muted/40 p-4">
               <dt className="text-sm text-muted-foreground">
-                Selisih Varians (PPV)
+                Perubahan Harga
               </dt>
               <dd
                 className={`mt-1 text-xl font-bold tabular-nums ${
@@ -102,20 +112,18 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
                 }`}
               >
                 {detail.purchaseCount < 2
-                  ? "Data awal"
+                  ? "Baru 1x beli"
                   : formatSignedPercent(detail.latestVariancePercent)}
               </dd>
-              {detail.currentEmaUnitPrice !== null && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  EMA terbaru: {formatRupiah(detail.currentEmaUnitPrice)}/
-                  {unitDisplay}
-                </p>
-              )}
+              <p className="mt-1 text-xs text-muted-foreground">
+                {detail.purchaseCount < 2
+                  ? "Butuh minimal 2 pembelian"
+                  : "Dibanding harga biasanya"}
+              </p>
             </div>
           </dl>
         )}
 
-        {/* Substitution Recommendation Banner */}
         {alt && (
           <div className="flex items-start gap-3 rounded-xl border border-amber-300/80 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30">
             <Sparkles
@@ -149,7 +157,6 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
         )}
       </section>
 
-      {/* 2. Trend Chart & Chronological Table: Actual Unit Price vs. EMA Baseline */}
       {detail.series.length > 0 && (
         <PriceTrendSection
           series={detail.series}
@@ -157,7 +164,6 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
         />
       )}
 
-      {/* 3. Cross-Supplier Price Comparison Card */}
       {detail.suppliers.length > 0 && (
         <SupplierPriceComparisonCard
           suppliers={detail.suppliers}
@@ -183,22 +189,17 @@ function PriceTrendSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="price-trend-heading" className="text-lg font-semibold">
-            Tren Harga Satuan vs. Baseline EMA
+            Riwayat &amp; Tren Harga Beli
           </h2>
           <p className="text-sm text-muted-foreground">
-            Grafik dan riwayat perubahan harga per {unitDisplay} dari waktu ke
-            waktu (kiri: pembelian terlama → kanan: terbaru). Garis putus-putus
-            oranye adalah baseline EMA sebagai acuan kewajaran harga.
+            Perubahan harga per {unitDisplay} dari waktu ke waktu (kiri:
+            pembelian terlama → kanan: terbaru).
           </p>
         </div>
         <div className="flex items-center gap-4 text-xs font-medium">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-full bg-primary" />
-            Harga Aktual
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-amber-500" />
-            Baseline EMA
+            Harga Beli
           </span>
         </div>
       </div>
@@ -215,9 +216,7 @@ function PriceTrendSection({
               <th className="pb-2.5 pr-4 text-right">
                 Harga/{unitDisplay}
               </th>
-              <th className="pb-2.5 pr-4 text-right">EMA Sebelum</th>
-              <th className="pb-2.5 pr-4 text-right">EMA Baru</th>
-              <th className="pb-2.5 text-right">Varians (PPV)</th>
+              <th className="pb-2.5 text-right">Perubahan</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -237,16 +236,10 @@ function PriceTrendSection({
                   <td className="py-3 pr-4 text-right font-semibold">
                     {formatRupiah(pt.unitPrice)}
                   </td>
-                  <td className="py-3 pr-4 text-right text-muted-foreground">
-                    {formatRupiah(pt.previousEmaUnitPrice)}
-                  </td>
-                  <td className="py-3 pr-4 text-right text-muted-foreground">
-                    {formatRupiah(pt.emaUnitPrice)}
-                  </td>
                   <td className="py-3 text-right">
                     {isFirstEver ? (
                       <span className="text-xs text-muted-foreground">
-                        Baseline awal
+                        Pembelian pertama
                       </span>
                     ) : (
                       <span
@@ -291,7 +284,7 @@ function PriceTrendSvgChart({ series }: { series: PriceSeriesPoint[] }) {
   const padTop = 24;
   const padBottom = 38;
 
-  const allValues = series.flatMap((s) => [s.unitPrice, s.emaUnitPrice]);
+  const allValues = series.map((s) => s.unitPrice);
   const minVal = Math.min(...allValues);
   const maxVal = Math.max(...allValues);
   const midVal = Math.round((minVal + maxVal) / 2);
@@ -316,9 +309,6 @@ function PriceTrendSvgChart({ series }: { series: PriceSeriesPoint[] }) {
   const actualPoints = series
     .map((pt, idx) => `${toX(idx)},${toY(pt.unitPrice)}`)
     .join(" ");
-  const emaPoints = series
-    .map((pt, idx) => `${toX(idx)},${toY(pt.emaUnitPrice)}`)
-    .join(" ");
 
   // Pick up to 6 evenly spaced X-axis labels so dates don't overlap on long series
   const maxLabels = 6;
@@ -329,7 +319,7 @@ function PriceTrendSvgChart({ series }: { series: PriceSeriesPoint[] }) {
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label="Grafik tren harga aktual dibandingkan baseline EMA"
+        aria-label="Grafik tren harga beli dari waktu ke waktu"
         className="h-52 w-full overflow-visible"
       >
         {[
@@ -358,16 +348,6 @@ function PriceTrendSvgChart({ series }: { series: PriceSeriesPoint[] }) {
           </g>
         ))}
 
-        {/* EMA Baseline polyline */}
-        <polyline
-          fill="none"
-          stroke="#f59e0b"
-          strokeWidth="2.5"
-          strokeDasharray="6 4"
-          points={emaPoints}
-        />
-
-        {/* Actual Unit Price polyline */}
         <polyline
           fill="none"
           stroke="currentColor"
@@ -386,16 +366,6 @@ function PriceTrendSvgChart({ series }: { series: PriceSeriesPoint[] }) {
             <g key={pt.receiptLineId}>
               <circle
                 cx={cx}
-                cy={toY(pt.emaUnitPrice)}
-                r="3.5"
-                fill="#f59e0b"
-              >
-                <title>
-                  {`${formatDate(pt.date)} · Baseline EMA: ${formatRupiah(pt.emaUnitPrice)}`}
-                </title>
-              </circle>
-              <circle
-                cx={cx}
                 cy={toY(pt.unitPrice)}
                 r="5"
                 fill="currentColor"
@@ -410,7 +380,7 @@ function PriceTrendSvgChart({ series }: { series: PriceSeriesPoint[] }) {
                 }
               >
                 <title>
-                  {`${formatDate(pt.date)} · ${pt.supplierName}\nHarga: ${formatRupiah(pt.unitPrice)}\nEMA: ${formatRupiah(pt.emaUnitPrice)}\nVarians: ${formatSignedPercent(pt.variancePercent)}`}
+                  {`${formatDate(pt.date)} · ${pt.supplierName}\nHarga: ${formatRupiah(pt.unitPrice)}\nPerubahan: ${formatSignedPercent(pt.variancePercent)}`}
                 </title>
               </circle>
               {showXLabel && (
@@ -470,8 +440,7 @@ function SupplierPriceComparisonCard({
           Perbandingan Harga Supplier
         </h2>
         <p className="text-sm text-muted-foreground">
-          Diurutkan dari harga satuan ternormalisasi (/{unitDisplay}) paling
-          hemat
+          Diurutkan dari harga satuan (/{unitDisplay}) paling hemat
         </p>
       </div>
 
@@ -517,10 +486,6 @@ function SupplierPriceComparisonCard({
                     /{sup.normalizedUnit.toLowerCase()}
                   </span>
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Rata-rata EMA: {formatRupiah(sup.emaUnitPrice)}/
-                  {sup.normalizedUnit.toLowerCase()}
-                </p>
               </div>
             </li>
           );
@@ -529,4 +494,3 @@ function SupplierPriceComparisonCard({
     </section>
   );
 }
-

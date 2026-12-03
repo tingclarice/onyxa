@@ -25,7 +25,7 @@ export function PriceVarianceBadge({
   purchaseCount?: number;
 }) {
   if (purchaseCount < 2) {
-    return <Badge variant="outline">Data awal EMA</Badge>;
+    return <Badge variant="outline">Baru 1x beli</Badge>;
   }
 
   if (alertLevel === "CRITICAL") {

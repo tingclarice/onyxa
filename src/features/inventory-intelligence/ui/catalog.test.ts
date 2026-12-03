@@ -47,32 +47,64 @@ test("catalog actions validate input and use only the active business", async ()
 test("the catalog table links manual items to details and offers actions even before the first purchase", async () => {
   const { ItemMovementList } = await import("./item-movement-list");
   const html = renderToStaticMarkup(createElement(ItemMovementList, {
-    items: [{
-      name: "Roti",
-      itemId: id,
-      baseUnit: "PCS",
-      lastPurchase: null,
-      fsn: { status: "NEEDS_COUNT", recommendedAction: "Cek stok fisik di rak" },
-      speedflow: {
-        speedflowPerDay: 0,
-        confidence: "ESTIMATED",
-        windowDays: 30,
-        todaysAmount: null,
-        estCurrentStock: null,
-        daysOnHand: null,
-        daysSinceLastEvent: null,
-        lastEventDate: null,
-        firstEventDate: null,
-        hasCountDiscrepancy: false,
-        completedSegments: 0,
-        segments: [],
+    items: [
+      {
+        name: "Roti",
+        itemId: id,
+        baseUnit: "PCS",
+        lastPurchase: null,
+        fsn: { status: "NEEDS_COUNT", recommendedAction: "Cek stok fisik di rak" },
+        speedflow: {
+          speedflowPerDay: 0,
+          confidence: "ESTIMATED",
+          windowDays: 30,
+          todaysAmount: null,
+          estCurrentStock: null,
+          daysOnHand: null,
+          daysSinceLastEvent: null,
+          lastEventDate: null,
+          firstEventDate: null,
+          hasCountDiscrepancy: false,
+          completedSegments: 0,
+          segments: [],
+        },
       },
-    }],
+      {
+        name: "Susu",
+        itemId: "22222222-2222-4222-8222-222222222222",
+        baseUnit: "PCS",
+        lastPurchase: {
+          date: "2026-11-20",
+          supplierName: "Toko Jaya",
+          quantity: 10,
+          unit: "pcs",
+          unitPrice: 5000,
+        },
+        fsn: { status: "NORMAL", recommendedAction: null },
+        speedflow: {
+          speedflowPerDay: 4,
+          confidence: "CALIBRATED",
+          windowDays: 30,
+          todaysAmount: 12,
+          estCurrentStock: 12,
+          daysOnHand: 3,
+          daysSinceLastEvent: 0,
+          lastEventDate: "2026-11-20",
+          firstEventDate: "2026-11-01",
+          hasCountDiscrepancy: false,
+          completedSegments: 2,
+          segments: [],
+        },
+      },
+    ],
     priceCells: {}, canOpenDetail: true,
   }));
   assert.match(html, /<table/);
   assert.match(html, /Tambah barang/);
   assert.match(html, /Belum ada pembelian/);
+  assert.match(html, /Sisa ±12 pcs · cukup ±3 hari/);
+  assert.match(html, /Toko Jaya/);
+  assert.doesNotMatch(html, /EMA/);
   assert.match(html, /aria-label="Aksi untuk Roti"/);
   assert.ok(html.includes(`href="/barang/${id}"`));
   const empty = renderToStaticMarkup(createElement(ItemMovementList, { items: [], priceCells: {}, canOpenDetail: false }));

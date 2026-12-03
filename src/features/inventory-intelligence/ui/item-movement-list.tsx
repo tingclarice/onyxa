@@ -9,7 +9,7 @@ import type { ItemMovement } from "../types/inventory";
 import { CatalogItemControls } from "./catalog-item-controls";
 import { MovementBadge } from "./movement-badge";
 import { SpeedflowBadge } from "./speedflow-badge";
-import { describeMovement, unitLabel } from "./movement-format";
+import { describeMovement, formatDays, formatQuantity, unitLabel } from "./movement-format";
 
 export function ItemMovementList({ items, priceCells, canOpenDetail }: {
   canOpenDetail: boolean;
@@ -35,7 +35,7 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
           <caption className="sr-only">Katalog barang usaha aktif</caption>
           <thead className="border-b bg-muted/50 text-muted-foreground">
             <tr>
-              {["Barang", "Pembelian terakhir", "Pergerakan", "Tren harga", "Aksi"].map((label) => (
+              {["Barang", "Harga terakhir", "Pergerakan & stok", "Perubahan harga", "Aksi"].map((label) => (
                 <th key={label} scope="col" className="px-4 py-3 font-medium">{label}</th>
               ))}
             </tr>
@@ -54,7 +54,9 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
                   {item.lastPurchase ? (
                     <>
                       <span className="whitespace-nowrap">{formatRupiah(item.lastPurchase.unitPrice)} / {item.lastPurchase.unit}</span>
-                      <div className="mt-1 text-xs text-muted-foreground">{formatDate(item.lastPurchase.date)}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {item.lastPurchase.supplierName} · {formatDate(item.lastPurchase.date)}
+                      </div>
                     </>
                   ) : <span className="text-muted-foreground">Belum ada pembelian</span>}
                 </td>
@@ -62,6 +64,13 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
                   <div className="space-y-1.5">
                     <MovementBadge fsn={item.fsn} />
                     <SpeedflowBadge speedflow={item.speedflow} baseUnit={item.baseUnit} />
+                    {item.speedflow.estCurrentStock !== null && (
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        Sisa ±{formatQuantity(item.speedflow.estCurrentStock, item.baseUnit)}
+                        {item.speedflow.daysOnHand !== null &&
+                          ` · cukup ±${formatDays(item.speedflow.daysOnHand)}`}
+                      </p>
+                    )}
                   </div>
                 </td>
                 <td className="px-4 py-3">{priceCells[item.itemId] ?? "—"}</td>
