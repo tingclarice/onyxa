@@ -47,6 +47,8 @@ export async function findTransactionForBusiness(
     select: {
       supplierName: true, receiptNumber: true, receiptDate: true, dueDate: true, discount: true,
       tax: true, shippingFee: true, serviceFee: true, notes: true, total: true, imageUrl: true,
+      confirmedAt: true, createdAt: true, paidAt: true,
+      createdBy: { select: { user: { select: { name: true, email: true } } } },
     },
   });
   if (!row) return null;
@@ -90,6 +92,9 @@ export async function findTransactionForBusiness(
     total: row.total.toNumber(),
     subtotal: lines.reduce((sum, line) => sum + Math.round(line.lineTotal * 100), 0) / 100,
     imageUrl: row.imageUrl,
+    createdByName: row.createdBy?.user?.name?.trim() || row.createdBy?.user?.email || null,
+    confirmedAt: (row.confirmedAt ?? row.createdAt)?.toISOString() ?? null,
+    paidAt: row.paidAt?.toISOString() ?? null,
     lines,
   };
 }

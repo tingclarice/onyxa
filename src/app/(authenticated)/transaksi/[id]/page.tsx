@@ -5,7 +5,21 @@ import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { getActiveBusinessTransaction } from "@/features/invoice-processing/ui/queries";
 import { EXPENSE_CATEGORY_LABELS } from "@/features/invoice-processing/types/scan";
+import { Badge } from "@/components/ui/badge";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
+
+function formatAuditDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
 
 export const instant = false;
 
@@ -27,6 +41,24 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           {receipt.receiptNumber ? ` · No. ${receipt.receiptNumber}` : ""}
           {receipt.dueDate ? ` · Jatuh tempo ${formatDate(receipt.dueDate)}` : ""}
         </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
+          {receipt.createdByName && (
+            <span>
+              Dicatat oleh <strong className="text-foreground">{receipt.createdByName}</strong>
+              {receipt.confirmedAt ? ` pada ${formatAuditDateTime(receipt.confirmedAt)} WIB` : ""}
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1.5">
+            <span>Status:</span>
+            {receipt.paidAt ? (
+              <Badge variant="success">
+                Lunas · {formatAuditDateTime(receipt.paidAt)} WIB
+              </Badge>
+            ) : (
+              <Badge variant="warning">Belum dibayar</Badge>
+            )}
+          </span>
+        </div>
       </header>
       <section aria-labelledby="barang">
         <h2 id="barang" className="mb-3 text-lg font-semibold">Barang yang dibeli</h2>

@@ -30,6 +30,9 @@ export interface TransactionDetail {
   total: number;
   subtotal: number;
   imageUrl: string | null;
+  createdByName?: string | null;
+  confirmedAt?: string | null;
+  paidAt?: string | null;
   lines: {
     position: number;
     name: string;
