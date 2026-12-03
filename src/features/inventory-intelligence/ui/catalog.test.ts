@@ -190,4 +190,44 @@ test("formatSpeedRate and MovementExplanation support Harian, Mingguan, and Bula
   assert.match(html, />Tinggi</);
   assert.match(html, />Normal</);
   assert.match(html, />Lambat</);
+
+  const uncalculableHtml = renderToStaticMarkup(
+    createElement(MovementExplanation, {
+      item: {
+        itemId: id,
+        name: "Roti",
+        baseUnit: "PCS",
+        lastPurchase: null,
+        fsn: { status: "NEEDS_COUNT", recommendedAction: "Cek stok fisik di rak" },
+        speedflow: {
+          speedflowPerDay: 0,
+          confidence: "ESTIMATED",
+          windowDays: 30,
+          todaysAmount: 2,
+          estCurrentStock: 2,
+          daysOnHand: null,
+          daysSinceLastEvent: 10,
+          lastEventDate: "2026-11-10",
+          firstEventDate: "2026-11-10",
+          hasCountDiscrepancy: false,
+          completedSegments: 1,
+          segments: [
+            {
+              startDate: "2026-11-10",
+              endDate: "2026-11-10",
+              days: 0,
+              unitsSold: 0,
+              hasCountDiscrepancy: false,
+            },
+          ],
+        },
+        purchases: [],
+        snapshots: [],
+        audits: [],
+        allSegments: [],
+        nextOpnameAllowedAt: null,
+      },
+    }),
+  );
+  assert.match(uncalculableHtml, /Belum dapat dihitung/);
 });

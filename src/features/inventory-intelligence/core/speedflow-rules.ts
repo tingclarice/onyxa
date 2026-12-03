@@ -331,7 +331,14 @@ export function classifyStoreFsn(
     }
 
     if (entry.speedflow.speedflowPerDay === 0) {
-      if (hasRecentUpdateStock45d && (entry.speedflow.todaysAmount ?? 0) > 0) {
+      const hasObservedMultiDaySegment = entry.speedflow.segments.some(
+        (segment) => segment.days > 0,
+      );
+      if (
+        hasObservedMultiDaySegment &&
+        hasRecentUpdateStock45d &&
+        (entry.speedflow.todaysAmount ?? 0) > 0
+      ) {
         result.set(entry.itemId, {
           status: "DEAD_STOCK",
           recommendedAction: "Diskon / habiskan stok",

@@ -267,8 +267,8 @@ describe("FSN Classification & 24h Cooldown", () => {
       ),
       // NEEDS_COUNT (speedflow = 0, no recent opname)
       makeEntry("needs", [restock("nc1", "2026-10-10", 5)], []),
-      // DEAD_STOCK (speedflow = 0, recent opname with stock > 0)
-      makeEntry("dead", [], [snapshot("d1", "2026-11-01", 12, 12)]),
+      // DEAD_STOCK (speedflow = 0 across an observed multi-day interval, recent opname with stock > 0)
+      makeEntry("dead", [restock("d0", "2026-11-01", 12)], [snapshot("d1", "2026-11-15", 12, 12)]),
       // Active #1: SLOW_MOVING via DOH > 14 (20 + 10 = 30 sold / 10d = 3/day; 90 left on Nov 11 -> on Nov 20 est=63, DOH=21)
       makeEntry(
         "slow-doh",
@@ -311,6 +311,58 @@ describe("FSN Classification & 24h Cooldown", () => {
     assert.equal(fsn.get("norm-1")?.status, "NORMAL");
     assert.equal(fsn.get("norm-2")?.status, "NORMAL");
     assert.equal(fsn.get("fast")?.status, "FAST_MOVING");
+  });
+
+  test("Same-day double restocks without a multi-day interval classify as NEEDS_COUNT, never DEAD_STOCK", () => {
+    const now = new Date("2026-11-20T05:00:00.000Z");
+    const makeEntry = (
+      itemId: string,
+      restocks: RestockEvent[],
+      snapshots: StockSnapshotRecord[],
+    ) => ({
+      itemId,
+      restocks,
+      snapshots,
+      speedflow: calculateLiveSpeedflow(restocks, snapshots, now),
+    });
+
+    const entries = [
+      // 1. Two restocks on the same day, no snapshots -> NEEDS_COUNT
+      makeEntry(
+        "same-day-no-snap",
+        [restock("a1", "2026-11-01", 1), restock("a2", "2026-11-01", 1)],
+        [],
+      ),
+      // 2. Two restocks on the same day + INLINE_RESTOCK on the same day -> NEEDS_COUNT
+      makeEntry(
+        "same-day-inline",
+        [restock("b1", "2026-11-01", 5), restock("b2", "2026-11-01", 5)],
+        [
+          snapshot("sb-1", "2026-11-01", 0, 10, {
+            source: "INLINE_RESTOCK",
+            receiptLineId: "b1",
+          }),
+        ],
+      ),
+      // 3. Two restocks on the same day + STANDALONE_OPNAME on the same day -> NEEDS_COUNT
+      makeEntry(
+        "same-day-opname",
+        [restock("c1", "2026-11-01", 10), restock("c2", "2026-11-01", 10)],
+        [snapshot("sc-1", "2026-11-01", 20, 20)],
+      ),
+      // 4. Two restocks on the same day + STANDALONE_OPNAME 14 days later with 0 sold -> DEAD_STOCK
+      makeEntry(
+        "same-day-later-opname",
+        [restock("d1", "2026-11-01", 1), restock("d2", "2026-11-01", 1)],
+        [snapshot("sd-1", "2026-11-15", 2, 2)],
+      ),
+    ];
+
+    const fsn = classifyStoreFsn(entries, now);
+    assert.equal(fsn.get("same-day-no-snap")?.status, "NEEDS_COUNT");
+    assert.equal(fsn.get("same-day-inline")?.status, "NEEDS_COUNT");
+    assert.equal(fsn.get("same-day-opname")?.status, "NEEDS_COUNT");
+    assert.equal(fsn.get("same-day-later-opname")?.status, "DEAD_STOCK");
   });
 
   test("24-hour standalone opname cooldown returns expiry timestamp within 24h and null after", () => {

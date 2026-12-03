@@ -28,7 +28,7 @@ const histories: ItemPurchaseHistory[] = [
     lastPurchase: null,
   },
   item("Kopi", ["2026-10-28"], 10),
-  item("Garam", [], 0),
+  item("Garam", ["2026-10-05"], 5),
 ];
 const snapshots: StockSnapshotRecord[] = [
   {

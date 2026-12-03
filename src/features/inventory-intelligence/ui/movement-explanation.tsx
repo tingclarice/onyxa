@@ -21,6 +21,9 @@ export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
       ? "Terverifikasi (dengan stock opname ≤ 30 hari)"
       : "Perkiraan (dari restock 30 hari)";
   const highlightAction = fsn.status === "DEAD_STOCK" || fsn.status === "SLOW_MOVING";
+  const hasCalculableSpeed =
+    speedflow.speedflowPerDay > 0 ||
+    speedflow.segments.some((segment) => segment.days > 0);
 
   return (
     <section
@@ -62,7 +65,11 @@ export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
       <dl className="grid gap-4 sm:grid-cols-2">
         <Fact
           label="Kecepatan jual"
-          value={formatSpeedRate(speedflow.speedflowPerDay, baseUnit, period)}
+          value={
+            hasCalculableSpeed
+              ? formatSpeedRate(speedflow.speedflowPerDay, baseUnit, period)
+              : "Belum dapat dihitung"
+          }
         />
         <Fact label="Tingkat keyakinan" value={confidenceText} />
         <Fact
