@@ -38,13 +38,25 @@ export default async function BarangPage() {
     ["Laku cepat", `${fastCount} barang`, "Barang paling cepat terjual"],
   ];
 
-  const priceCells = Object.fromEntries(priceSummaries.filter((price) => price.purchaseCount > 0).map((price) => [
-    price.itemId,
-    <div key={price.itemId} className="space-y-1">
-      <PriceVarianceBadge alertLevel={price.alertLevel} variancePercent={price.latestVariancePercent} purchaseCount={price.purchaseCount} />
-
-    </div>,
-  ]));
+  const priceCells = Object.fromEntries(
+    priceSummaries
+      .filter(
+        (price) =>
+          price.purchaseCount >= 2 &&
+          price.previousUnitPrice !== null &&
+          price.previousUnitPrice > 0,
+      )
+      .map((price) => [
+        price.itemId,
+        <div key={price.itemId} className="space-y-1">
+          <PriceVarianceBadge
+            alertLevel={price.alertLevel}
+            variancePercent={price.latestVariancePercent}
+            purchaseCount={price.purchaseCount}
+          />
+        </div>,
+      ]),
+  );
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 md:py-10">

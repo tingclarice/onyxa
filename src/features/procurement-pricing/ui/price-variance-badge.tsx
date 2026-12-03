@@ -25,7 +25,7 @@ export function PriceVarianceBadge({
   purchaseCount?: number;
 }) {
   if (purchaseCount < 2) {
-    return <Badge variant="outline">Baru 1x beli</Badge>;
+    return <span className="text-muted-foreground">-</span>;
   }
 
   if (alertLevel === "CRITICAL") {

@@ -199,7 +199,7 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
                     )}
                   </div>
                 </td>
-                <td className="px-3 py-2.5">{priceCells[item.itemId] ?? "—"}</td>
+                <td className="px-3 py-2.5">{priceCells[item.itemId] ?? <span className="text-muted-foreground">-</span>}</td>
                 <td className="px-3 py-2.5"><div className="relative z-10 w-fit"><CatalogItemControls item={item} /></div></td>
               </tr>
             ))}
