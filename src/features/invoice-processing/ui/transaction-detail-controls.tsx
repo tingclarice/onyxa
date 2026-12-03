@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { deleteTransactionAction, updateTransactionAction } from "./actions";
 
 interface TransactionDetailControlsProps {
   receiptId: string;
+  subtitle?: ReactNode;
   initial: {
     supplierName: string;
     receiptNumber: string | null;
@@ -22,6 +23,7 @@ interface TransactionDetailControlsProps {
 
 export function TransactionDetailControls({
   receiptId,
+  subtitle,
   initial,
 }: TransactionDetailControlsProps) {
   const router = useRouter();
@@ -77,35 +79,44 @@ export function TransactionDetailControls({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={pending}
-          onClick={() => {
-            setEditing((prev) => !prev);
-            setConfirmingDelete(false);
-          }}
-        >
-          <Pencil aria-hidden="true" className="size-3.5" />
-          {editing ? "Tutup edit" : "Edit nota"}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          disabled={pending}
-          onClick={() => {
-            setConfirmingDelete((prev) => !prev);
-            setEditing(false);
-          }}
-        >
-          <Trash2 aria-hidden="true" className="size-3.5" />
-          Hapus nota
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="break-words text-2xl font-bold sm:text-3xl">
+          {initial.supplierName}
+        </h1>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={editing ? "Tutup edit" : "Edit nota"}
+            title={editing ? "Tutup edit" : "Edit nota"}
+            disabled={pending}
+            onClick={() => {
+              setEditing((prev) => !prev);
+              setConfirmingDelete(false);
+            }}
+          >
+            <Pencil aria-hidden="true" className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label="Hapus nota"
+            title="Hapus nota"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            disabled={pending}
+            onClick={() => {
+              setConfirmingDelete((prev) => !prev);
+              setEditing(false);
+            }}
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
       </div>
+
+      {subtitle}
 
       {confirmingDelete && (
         <div

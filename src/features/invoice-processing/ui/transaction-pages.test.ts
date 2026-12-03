@@ -58,7 +58,8 @@ test("detail shows purchased items, discounts, final total and the available rec
   const { default: Page } = await import("@/app/(authenticated)/transaksi/[id]/page");
   const params = Promise.resolve({ id });
   const manual = renderToStaticMarkup(await Page({ params }));
-  assert.match(manual, /Edit pemasok/);
+  assert.match(manual, /aria-label="Edit nota"/);
+  assert.match(manual, /aria-label="Hapus nota"/);
   assert.match(manual, /Roti/);
   assert.match(manual, /RT TWR/);
   assert.match(manual, /INV-2026-01/);
