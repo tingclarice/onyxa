@@ -1,11 +1,11 @@
 import type {
   DashboardPeriod,
+  EmailAttachmentFormat,
+  ExportFormat,
   FinanceDashboard,
   ReportPurchaseDetail,
   ReportSettlementDetail,
 } from "../types/finance";
-
-const CSV_FORMULA_PREFIX = /^[=+\-@\t\r]/;
 
 const idrFormatter = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -24,11 +24,15 @@ const periodFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "UTC",
 });
 
-function formatIdr(amount: number): string {
+export function formatReportIdr(amount: number): string {
   return idrFormatter.format(amount).replace(/\u00a0/g, "");
 }
 
-function formatPeriodLabel(period: DashboardPeriod): string {
+export function formatReportNumber(value: number): string {
+  return numberFormatter.format(value);
+}
+
+export function formatReportPeriodLabel(period: DashboardPeriod): string {
   return periodFormatter.formatRange(new Date(period.start), new Date(period.end));
 }
 
@@ -41,30 +45,17 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-/** Neutralizes spreadsheet formula injection in string cells and quotes RFC 4180 delimiters. */
-export function escapeCsvCell(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) return "";
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? String(value) : "";
-  }
-  const safe = CSV_FORMULA_PREFIX.test(value) ? `'${value}` : value;
-  if (/[",\r\n]/.test(safe)) {
-    return `"${safe.replaceAll('"', '""')}"`;
-  }
-  return safe;
-}
-
-function toCsvRow(cells: Array<string | number | null | undefined>): string {
-  return cells.map(escapeCsvCell).join(",");
-}
-
-export function buildReportFilename(businessName: string, period: DashboardPeriod): string {
+export function buildReportFilename(
+  businessName: string,
+  period: DashboardPeriod,
+  format: ExportFormat,
+): string {
   const slug = businessName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   const prefix = slug || "usaha";
-  return `laporan-keuangan-${prefix}-${period.start}-sd-${period.end}.csv`;
+  return `laporan-keuangan-${prefix}-${period.start}-sd-${period.end}.${format}`;
 }
 
 export interface ReportExportBuildInput {
@@ -76,80 +67,11 @@ export interface ReportExportBuildInput {
   purchases: ReportPurchaseDetail[];
 }
 
-export function buildFinanceReportCsv(input: ReportExportBuildInput): string {
-  const { businessName, period, exportedDate, dashboard, settlements, purchases } = input;
-  const cashTotal = dashboard.channels.find((c) => c.name === "Cash")?.value ?? 0;
-  const qrisTotal = dashboard.channels.find((c) => c.name === "QRIS")?.value ?? 0;
-
-  const lines: string[] = [
-    toCsvRow(["LAPORAN KEUANGAN USAHA"]),
-    toCsvRow(["Nama Usaha", businessName]),
-    toCsvRow(["Periode", `${period.start} s/d ${period.end}`]),
-    toCsvRow(["Tanggal Ekspor", exportedDate]),
-    "",
-    toCsvRow(["RINGKASAN KEUANGAN"]),
-    toCsvRow(["Metrik", "Nilai"]),
-    toCsvRow(["Total Uang Masuk (Rp)", dashboard.income]),
-    toCsvRow(["Pemasukan Cash (Rp)", cashTotal]),
-    toCsvRow(["Pemasukan QRIS (Rp)", qrisTotal]),
-    toCsvRow(["Pengeluaran Belanja (Rp)", dashboard.expense]),
-    toCsvRow(["Estimasi Profit Bersih (Rp)", dashboard.balance]),
-    toCsvRow(["Hari Dengan Setoran", dashboard.depositDays]),
-    toCsvRow([
-      "Rata-rata Setoran per Hari (Rp)",
-      dashboard.average === null ? "" : Math.round(dashboard.average * 100) / 100,
-    ]),
-    "",
-    toCsvRow(["PENGELUARAN PER KATEGORI BARANG"]),
-    toCsvRow(["Kategori", "Total (Rp)"]),
-    ...dashboard.categories.map((cat) => toCsvRow([cat.name, cat.value])),
-    "",
-    toCsvRow(["ARUS KAS PER PERIODE", `Interval: ${dashboard.chartInterval}`]),
-    toCsvRow(["Tanggal Awal Bucket", "Uang Masuk (Rp)", "Pengeluaran (Rp)", "Selisih (Rp)"]),
-    ...dashboard.cashFlow.map((row) =>
-      toCsvRow([row.date, row.income, row.expense, Math.round((row.income - row.expense) * 100) / 100]),
-    ),
-    "",
-    toCsvRow(["RINCIAN SETORAN PEMASUKAN"]),
-    toCsvRow(["Tanggal", "Cash (Rp)", "QRIS (Rp)", "Total Setoran (Rp)", "Dicatat Oleh"]),
-    ...settlements.map((entry) =>
-      toCsvRow([
-        entry.date,
-        entry.cash,
-        entry.qris,
-        Math.round((entry.cash + entry.qris) * 100) / 100,
-        entry.member,
-      ]),
-    ),
-    "",
-    toCsvRow(["RINCIAN NOTA PENGELUARAN"]),
-    toCsvRow(["Tanggal", "Supplier", "Total (Rp)", "Rincian Barang"]),
-    ...purchases.map((receipt) =>
-      toCsvRow([receipt.date, receipt.supplierName, receipt.total, receipt.itemsSummary]),
-    ),
-    "",
-    toCsvRow(["PERINGKAT PERGERAKAN BARANG"]),
-    toCsvRow(["Nama Barang", "Total Qty Masuk", "Total Nominal (Rp)", "Rata-rata Restock (Hari)", "Status"]),
-    ...dashboard.ranking.map((item) =>
-      toCsvRow([
-        item.name,
-        item.quantities.map(([unit, qty]) => `${numberFormatter.format(qty)} ${unit}`).join(" + "),
-        item.amount,
-        item.interval === null ? "" : Math.round(item.interval * 100) / 100,
-        item.status,
-      ]),
-    ),
-  ];
-
-  // UTF-8 BOM ensures Excel opens Indonesian characters and comma columns properly.
-  return "\uFEFF" + lines.join("\r\n");
-}
-
 export interface ReportEmailBuildInput extends ReportExportBuildInput {
   senderName: string;
   dashboardUrl: string;
   note?: string;
-  includeCsv: boolean;
+  attachmentFormat: EmailAttachmentFormat;
 }
 
 function getMovementBadgeStyle(status: FinanceDashboard["ranking"][number]["status"]) {
@@ -160,6 +82,25 @@ function getMovementBadgeStyle(status: FinanceDashboard["ranking"][number]["stat
     return "background:#fef3c7;color:#b45309;border:1px solid #fde68a;";
   }
   return "background:#f4f4f5;color:#71717a;border:1px solid #e4e4e7;";
+}
+
+function describeAttachment(format: EmailAttachmentFormat): { html: string; text: string } {
+  if (format === "xlsx") {
+    return {
+      html: "File Excel (.xlsx) terlampir berisi ringkasan, arus kas, rincian setoran, daftar nota pengeluaran, dan pergerakan barang.",
+      text: "File Excel (.xlsx) rincian lengkap terlampir bersama email ini.",
+    };
+  }
+  if (format === "pdf") {
+    return {
+      html: "File PDF (.pdf) terlampir berisi ringkasan laporan dan rincian transaksi siap cetak.",
+      text: "File PDF (.pdf) laporan siap cetak terlampir bersama email ini.",
+    };
+  }
+  return {
+    html: "Email ini berisi ringkasan laporan keuangan periode terkait tanpa lampiran file.",
+    text: "Dikirim tanpa lampiran file.",
+  };
 }
 
 export function buildFinanceReportEmail(input: ReportEmailBuildInput) {
@@ -173,16 +114,17 @@ export function buildFinanceReportEmail(input: ReportEmailBuildInput) {
     senderName,
     dashboardUrl,
     note,
-    includeCsv,
+    attachmentFormat,
   } = input;
 
-  const periodLabel = formatPeriodLabel(period);
+  const periodLabel = formatReportPeriodLabel(period);
   const subject = `Laporan Keuangan ${businessName} — ${periodLabel}`;
   const cashTotal = dashboard.channels.find((c) => c.name === "Cash")?.value ?? 0;
   const qrisTotal = dashboard.channels.find((c) => c.name === "QRIS")?.value ?? 0;
-  const averageText = dashboard.average === null ? "—" : formatIdr(dashboard.average);
+  const averageText = dashboard.average === null ? "—" : formatReportIdr(dashboard.average);
   const topRanking = dashboard.ranking.slice(0, 10);
   const totalCategorySpend = dashboard.categories.reduce((sum, cat) => sum + cat.value, 0);
+  const attachmentNote = describeAttachment(attachmentFormat);
 
   const categoryRowsHtml = dashboard.categories.length
     ? dashboard.categories
@@ -192,7 +134,7 @@ export function buildFinanceReportEmail(input: ReportEmailBuildInput) {
             <tr>
               <td style="padding:10px 14px;border-top:1px solid #e4e4e7;color:#111111;">${escapeHtml(cat.name)}</td>
               <td style="padding:10px 14px;border-top:1px solid #e4e4e7;text-align:right;color:#71717a;font-variant-numeric:tabular-nums;">${share}%</td>
-              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;text-align:right;font-weight:600;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(cat.value))}</td>
+              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;text-align:right;font-weight:600;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatReportIdr(cat.value))}</td>
             </tr>`;
         })
         .join("")
@@ -205,9 +147,9 @@ export function buildFinanceReportEmail(input: ReportEmailBuildInput) {
             <tr>
               <td style="padding:10px 14px;border-top:1px solid #e4e4e7;font-weight:500;color:#111111;">${escapeHtml(item.name)}</td>
               <td style="padding:10px 14px;border-top:1px solid #e4e4e7;color:#52525b;">${escapeHtml(
-                item.quantities.map(([unit, qty]) => `${numberFormatter.format(qty)} ${unit}`).join(" + ") || "—",
+                item.quantities.map(([unit, qty]) => `${formatReportNumber(qty)} ${unit}`).join(" + ") || "—",
               )}</td>
-              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;text-align:right;font-weight:600;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(item.amount))}</td>
+              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;text-align:right;font-weight:600;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatReportIdr(item.amount))}</td>
               <td style="padding:10px 14px;border-top:1px solid #e4e4e7;text-align:right;">
                 <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;${getMovementBadgeStyle(item.status)}">${escapeHtml(item.status)}</span>
               </td>
@@ -260,19 +202,19 @@ export function buildFinanceReportEmail(input: ReportEmailBuildInput) {
         <tr>
           <td style="width:50%;padding:14px 16px;border:1px solid #e4e4e7;border-radius:12px;vertical-align:top;background:#ffffff;">
             <p style="margin:0;font-size:12px;font-weight:500;color:#71717a;">Total uang masuk</p>
-            <p style="margin:6px 0 4px;font-size:20px;font-weight:700;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(dashboard.income))}</p>
-            <p style="margin:0;font-size:12px;color:#71717a;">Cash ${escapeHtml(formatIdr(cashTotal))} &middot; QRIS ${escapeHtml(formatIdr(qrisTotal))}</p>
+            <p style="margin:6px 0 4px;font-size:20px;font-weight:700;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatReportIdr(dashboard.income))}</p>
+            <p style="margin:0;font-size:12px;color:#71717a;">Cash ${escapeHtml(formatReportIdr(cashTotal))} &middot; QRIS ${escapeHtml(formatReportIdr(qrisTotal))}</p>
           </td>
           <td style="width:50%;padding:14px 16px;border:1px solid #e4e4e7;border-radius:12px;vertical-align:top;background:#ffffff;">
             <p style="margin:0;font-size:12px;font-weight:500;color:#71717a;">Pengeluaran belanja</p>
-            <p style="margin:6px 0 4px;font-size:20px;font-weight:700;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(dashboard.expense))}</p>
+            <p style="margin:6px 0 4px;font-size:20px;font-weight:700;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatReportIdr(dashboard.expense))}</p>
             <p style="margin:0;font-size:12px;color:#71717a;">${purchases.length} nota tersimpan</p>
           </td>
         </tr>
         <tr>
           <td style="width:50%;padding:14px 16px;border:1px solid #e4e4e7;border-radius:12px;vertical-align:top;background:#ffffff;">
             <p style="margin:0;font-size:12px;font-weight:500;color:#71717a;">Estimasi profit bersih</p>
-            <p style="margin:6px 0 4px;font-size:20px;font-weight:700;color:${dashboard.balance >= 0 ? "#047857" : "#dc2626"};font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(dashboard.balance))}</p>
+            <p style="margin:6px 0 4px;font-size:20px;font-weight:700;color:${dashboard.balance >= 0 ? "#047857" : "#dc2626"};font-variant-numeric:tabular-nums;">${escapeHtml(formatReportIdr(dashboard.balance))}</p>
             <p style="margin:0;font-size:12px;color:#71717a;">Selisih kas masuk &amp; belanja</p>
           </td>
           <td style="width:50%;padding:14px 16px;border:1px solid #e4e4e7;border-radius:12px;vertical-align:top;background:#ffffff;">
@@ -317,9 +259,7 @@ export function buildFinanceReportEmail(input: ReportEmailBuildInput) {
       </div>
 
       <p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#71717a;">
-        ${includeCsv
-          ? "File CSV terlampir berisi rincian harian setoran, daftar nota pengeluaran, dan arus kas lengkap."
-          : "Email ini berisi ringkasan laporan keuangan periode terkait tanpa lampiran CSV."}
+        ${escapeHtml(attachmentNote.html)}
       </p>
     </div>
 
@@ -336,29 +276,27 @@ export function buildFinanceReportEmail(input: ReportEmailBuildInput) {
     `Tanggal dibuat: ${exportedDate}`,
     ...(note?.trim() ? ["", `Catatan (${senderName}): ${note.trim()}`] : []),
     "",
-    `Total uang masuk: ${formatIdr(dashboard.income)} (Cash ${formatIdr(cashTotal)}, QRIS ${formatIdr(qrisTotal)})`,
-    `Pengeluaran belanja: ${formatIdr(dashboard.expense)} (${purchases.length} nota tersimpan)`,
-    `Estimasi profit bersih: ${formatIdr(dashboard.balance)}`,
+    `Total uang masuk: ${formatReportIdr(dashboard.income)} (Cash ${formatReportIdr(cashTotal)}, QRIS ${formatReportIdr(qrisTotal)})`,
+    `Pengeluaran belanja: ${formatReportIdr(dashboard.expense)} (${purchases.length} nota tersimpan)`,
+    `Estimasi profit bersih: ${formatReportIdr(dashboard.balance)}`,
     `Rata-rata setoran/hari: ${averageText} (${settlements.length} entri dari ${dashboard.depositDays} hari)`,
     "",
     "Pengeluaran per kategori barang:",
     ...(dashboard.categories.length
-      ? dashboard.categories.map((cat) => `- ${cat.name}: ${formatIdr(cat.value)}`)
+      ? dashboard.categories.map((cat) => `- ${cat.name}: ${formatReportIdr(cat.value)}`)
       : ["- Belum ada pengeluaran pada periode ini"]),
     "",
     `Ringkasan pergerakan barang${dashboard.ranking.length > 10 ? " (10 teratas)" : ""}:`,
     ...(topRanking.length
       ? topRanking.map(
           (item) =>
-            `- ${item.name} (${item.quantities.map(([unit, qty]) => `${numberFormatter.format(qty)} ${unit}`).join(" + ") || "—"}): ${formatIdr(item.amount)} [${item.status}]`,
+            `- ${item.name} (${item.quantities.map(([unit, qty]) => `${formatReportNumber(qty)} ${unit}`).join(" + ") || "—"}): ${formatReportIdr(item.amount)} [${item.status}]`,
         )
       : ["- Belum ada barang dari nota pada periode ini"]),
     "",
     `Lihat langsung di Beranda Onyxa: ${dashboardUrl}`,
     "",
-    includeCsv
-      ? "File CSV rincian lengkap terlampir bersama email ini."
-      : "Dikirim tanpa lampiran CSV.",
+    attachmentNote.text,
   ];
 
   return { subject, html, text: textLines.join("\n") };

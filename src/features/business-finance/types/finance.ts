@@ -57,10 +57,27 @@ export const dashboardPeriodSchema = z.object({
   start: calendarDate,
   end: calendarDate,
 });
+export const exportFormatSchema = z.enum(["xlsx", "pdf"]);
+export type ExportFormat = z.infer<typeof exportFormatSchema>;
+export const emailAttachmentFormatSchema = z.enum(["none", "xlsx", "pdf"]);
+export type EmailAttachmentFormat = z.infer<typeof emailAttachmentFormatSchema>;
+
 export const reportPeriodSchema = dashboardPeriodSchema.refine(
   (period) => period.start <= period.end,
   "Tanggal akhir harus sama dengan atau setelah tanggal awal.",
 );
+export const exportReportFileSchema = z
+  .object({
+    start: calendarDate,
+    end: calendarDate,
+    format: exportFormatSchema,
+  })
+  .refine(
+    (input) => input.start <= input.end,
+    "Tanggal akhir harus sama dengan atau setelah tanggal awal.",
+  );
+export type ExportReportFileInput = z.infer<typeof exportReportFileSchema>;
+
 export const sendReportEmailSchema = z.object({
   recipientEmail: z
     .string()
@@ -76,7 +93,7 @@ export const sendReportEmailSchema = z.object({
     .max(500, "Catatan maksimal 500 karakter.")
     .optional()
     .default(""),
-  includeCsv: z.boolean().default(true),
+  attachmentFormat: emailAttachmentFormatSchema.default("xlsx"),
 }).refine(
   (input) => input.start <= input.end,
   "Tanggal akhir harus sama dengan atau setelah tanggal awal.",
@@ -107,7 +124,7 @@ export interface ReportPurchaseDetail {
 }
 export interface ReportEmailAttachment {
   filename: string;
-  content: string;
+  content: Buffer | string;
   contentType: string;
 }
 export interface ReportEmailMessage {
