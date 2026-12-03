@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export type TransactionStatus = "needs-check" | "saved";
 
 export class TransactionError extends Error {}
@@ -5,6 +7,17 @@ export class TransactionError extends Error {}
 export type PayTransactionResult =
   | { ok: true }
   | { ok: false; message: string };
+
+export const UpdateTransactionInputSchema = z.object({
+  supplierName: z.string().trim().min(1, "Nama pemasok harus diisi.").max(160),
+  receiptNumber: z.string().trim().max(100, "Nomor nota maksimal 100 karakter.").optional(),
+  date: z.iso.date({ error: "Tanggal nota belum benar." }),
+  dueDate: z.union([z.iso.date(), z.literal("")]).optional(),
+  notes: z.string().trim().max(500, "Catatan maksimal 500 karakter.").optional(),
+  isPaid: z.boolean(),
+});
+
+export type UpdateTransactionInput = z.infer<typeof UpdateTransactionInputSchema>;
 
 export interface ReceiptTransaction {
   id: string;

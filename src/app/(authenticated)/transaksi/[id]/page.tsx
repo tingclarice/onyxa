@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { getActiveBusinessTransaction } from "@/features/invoice-processing/ui/queries";
+import { TransactionDetailControls } from "@/features/invoice-processing/ui/transaction-detail-controls";
 import { EXPENSE_CATEGORY_LABELS } from "@/features/invoice-processing/types/scan";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
@@ -35,12 +36,25 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
         <Link href="/transaksi" className="inline-flex min-h-11 items-center gap-2 text-muted-foreground hover:text-foreground">
           <ArrowLeft aria-hidden="true" className="size-4" /> Kembali ke transaksi
         </Link>
-        <h1 className="break-words text-2xl font-bold sm:text-3xl">{receipt.supplierName}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="break-words text-2xl font-bold sm:text-3xl">{receipt.supplierName}</h1>
+        </div>
         <p className="text-muted-foreground">
           {formatDate(receipt.date)}
           {receipt.receiptNumber ? ` · No. ${receipt.receiptNumber}` : ""}
           {receipt.dueDate ? ` · Jatuh tempo ${formatDate(receipt.dueDate)}` : ""}
         </p>
+        <TransactionDetailControls
+          receiptId={id}
+          initial={{
+            supplierName: receipt.supplierName,
+            receiptNumber: receipt.receiptNumber,
+            date: receipt.date,
+            dueDate: receipt.dueDate ?? null,
+            notes: receipt.notes,
+            isPaid: Boolean(receipt.paidAt),
+          }}
+        />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
           {receipt.createdByName && (
             <span>

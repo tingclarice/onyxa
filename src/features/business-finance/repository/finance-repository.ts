@@ -9,6 +9,33 @@ import type {
   SettlementInput,
 } from "../types/finance";
 
+export async function updateSettlementForBusiness(
+  businessId: string,
+  input: SettlementInput,
+  db: DatabaseClient = getPostgres(),
+): Promise<boolean> {
+  const result = await db.incomeSettlement.updateMany({
+    where: { id: input.id, businessId },
+    data: {
+      date: new Date(input.date),
+      cash: input.cash,
+      qris: input.qris,
+    },
+  });
+  return result.count > 0;
+}
+
+export async function deleteSettlementForBusiness(
+  businessId: string,
+  id: string,
+  db: DatabaseClient = getPostgres(),
+): Promise<boolean> {
+  const result = await db.incomeSettlement.deleteMany({
+    where: { id, businessId },
+  });
+  return result.count > 0;
+}
+
 export async function findFinanceMembership(
   businessId: string,
   userId: string,

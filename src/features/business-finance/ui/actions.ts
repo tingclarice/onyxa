@@ -1,8 +1,13 @@
 "use server";
 
+import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireActiveBusiness, requireBusinessOwner } from "@/features/business-management/server";
-import { saveIncomeSettlement } from "../services/finance-service";
+import {
+  deleteIncomeSettlement,
+  saveIncomeSettlement,
+  updateIncomeSettlement,
+} from "../services/finance-service";
 import { exportPeriodReportFile, sendPeriodReportEmail } from "../services/report-service";
 import {
   ReportExportError,
@@ -22,6 +27,52 @@ export async function saveSettlementAction(form: FormData) {
     await saveIncomeSettlement(membership.businessId, actor.id, result.data);
   } catch (error) {
     return { ok: false, message: error instanceof SettlementError ? error.message : "Setoran belum dapat disimpan. Coba lagi." } as const;
+  }
+  revalidatePath("/pemasukan");
+  revalidatePath("/beranda");
+  return { ok: true } as const;
+}
+
+export async function updateSettlementAction(form: FormData) {
+  const { actor, membership } = await requireActiveBusiness();
+  const result = settlementSchema.safeParse({
+    id: form.get("id"),
+    date: form.get("date"),
+    cash: Number(form.get("cash")),
+    qris: Number(form.get("qris")),
+  });
+  if (!result.success) {
+    return {
+      ok: false,
+      message: "Isi tanggal yang valid dan nominal setoran positif dengan maksimal dua angka desimal.",
+    } as const;
+  }
+  try {
+    await updateIncomeSettlement(membership.businessId, actor.id, result.data);
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof SettlementError ? error.message : "Setoran belum dapat diperbarui. Coba lagi.",
+    } as const;
+  }
+  revalidatePath("/pemasukan");
+  revalidatePath("/beranda");
+  return { ok: true } as const;
+}
+
+export async function deleteSettlementAction(id: unknown) {
+  const { actor, membership } = await requireActiveBusiness();
+  const parsed = z.uuid().safeParse(id);
+  if (!parsed.success) {
+    return { ok: false, message: "ID setoran tidak valid." } as const;
+  }
+  try {
+    await deleteIncomeSettlement(membership.businessId, actor.id, parsed.data);
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof SettlementError ? error.message : "Setoran belum dapat dihapus. Coba lagi.",
+    } as const;
   }
   revalidatePath("/pemasukan");
   revalidatePath("/beranda");

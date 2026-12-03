@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getSettlementHistory } from "@/features/business-finance/ui/queries";
 import { SettlementForm } from "@/features/business-finance/ui/settlement-form";
+import { SettlementRowActions } from "@/features/business-finance/ui/settlement-row-actions";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const instant = false;
@@ -26,6 +27,7 @@ export default async function PemasukanPage({ searchParams }: PageProps<"/pemasu
             <th className="w-10 px-2 py-2.5 text-center" scope="col">No.</th>
             {["Tanggal", "Tunai", "QRIS", "Jumlah setoran", "Dicatat oleh"].map((label) =>
               <th key={label} className="px-3 py-2.5" scope="col">{label}</th>)}
+            <th className="px-3 py-2.5 text-right" scope="col">Aksi</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border/70">{entries.map((entry, index) => (
@@ -36,9 +38,18 @@ export default async function PemasukanPage({ searchParams }: PageProps<"/pemasu
             <td className="px-3 py-2.5">{formatRupiah(entry.qris)}</td>
             <td className="px-3 py-2.5 font-semibold">{formatRupiah(entry.cash + entry.qris)}</td>
             <td className="px-3 py-2.5">{entry.member}</td>
+            <td className="whitespace-nowrap px-3 py-2.5 text-right">
+              <SettlementRowActions
+                id={entry.id}
+                date={entry.date}
+                cash={entry.cash}
+                qris={entry.qris}
+                today={today}
+              />
+            </td>
           </tr>
         ))}
-          {!entries.length && <tr><td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">Belum ada setoran di halaman ini.</td></tr>}
+          {!entries.length && <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">Belum ada setoran di halaman ini.</td></tr>}
         </tbody>
         {entries.length > 0 && (
           <tfoot className="border-t-2 border-border bg-muted/50 font-semibold">
@@ -49,7 +60,7 @@ export default async function PemasukanPage({ searchParams }: PageProps<"/pemasu
               <td className="px-3 py-2.5">{formatRupiah(totalCash)}</td>
               <td className="px-3 py-2.5">{formatRupiah(totalQris)}</td>
               <td className="px-3 py-2.5">{formatRupiah(totalCash + totalQris)}</td>
-              <td className="px-3 py-2.5" />
+              <td colSpan={2} className="px-3 py-2.5" />
             </tr>
           </tfoot>
         )}
