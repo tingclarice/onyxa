@@ -84,6 +84,7 @@ test("buildFinanceReportEmail escapes HTML content and builds subject, html, and
     settlements: [{ date: "2026-12-01", cash: 900000, qris: 600000, member: "Clarice" }],
     purchases: [],
     senderName: "Clarice <Owner>",
+    dashboardUrl: "https://onyxa.example.com/beranda?start=2026-12-01&end=2026-12-31",
     note: "Mohon dicek <script>alert(1)</script>",
     includeCsv: true,
   });
@@ -92,6 +93,9 @@ test("buildFinanceReportEmail escapes HTML content and builds subject, html, and
   assert.ok(!email.html.includes("<script>"));
   assert.ok(email.html.includes("Warung &lt;Aman&gt;"));
   assert.ok(email.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
-  assert.match(email.html, /Lampiran CSV disertakan/);
-  assert.match(email.text, /Estimasi Profit Bersih/);
+  assert.match(email.html, /Lihat di Beranda Onyxa/);
+  assert.match(email.html, /https:\/\/onyxa\.example\.com\/beranda\?start=2026-12-01&amp;end=2026-12-31/);
+  assert.match(email.html, /File CSV terlampir/);
+  assert.match(email.text, /Estimasi profit bersih/);
+  assert.match(email.text, /https:\/\/onyxa\.example\.com\/beranda\?start=2026-12-01&end=2026-12-31/);
 });

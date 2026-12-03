@@ -50,6 +50,7 @@ mock.module("../repository/finance-repository", {
 
 mock.module("../repository/smtp-mailer", {
   namedExports: {
+    getAppBaseUrl: () => "https://onyxa.example.com",
     sendSmtpReportEmail: async (message: ReportEmailMessage) => {
       sentMessages.push(message);
     },

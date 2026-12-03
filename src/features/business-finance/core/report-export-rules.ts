@@ -147,8 +147,19 @@ export function buildFinanceReportCsv(input: ReportExportBuildInput): string {
 
 export interface ReportEmailBuildInput extends ReportExportBuildInput {
   senderName: string;
+  dashboardUrl: string;
   note?: string;
   includeCsv: boolean;
+}
+
+function getMovementBadgeStyle(status: FinanceDashboard["ranking"][number]["status"]) {
+  if (status === "Cepat") {
+    return "background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;";
+  }
+  if (status === "Lambat") {
+    return "background:#fef3c7;color:#b45309;border:1px solid #fde68a;";
+  }
+  return "background:#f4f4f5;color:#71717a;border:1px solid #e4e4e7;";
 }
 
 export function buildFinanceReportEmail(input: ReportEmailBuildInput) {
@@ -160,49 +171,55 @@ export function buildFinanceReportEmail(input: ReportEmailBuildInput) {
     settlements,
     purchases,
     senderName,
+    dashboardUrl,
     note,
     includeCsv,
   } = input;
 
   const periodLabel = formatPeriodLabel(period);
-  const subject = `Laporan Keuangan ${businessName} (${periodLabel})`;
+  const subject = `Laporan Keuangan ${businessName} — ${periodLabel}`;
   const cashTotal = dashboard.channels.find((c) => c.name === "Cash")?.value ?? 0;
   const qrisTotal = dashboard.channels.find((c) => c.name === "QRIS")?.value ?? 0;
   const averageText = dashboard.average === null ? "—" : formatIdr(dashboard.average);
   const topRanking = dashboard.ranking.slice(0, 10);
+  const totalCategorySpend = dashboard.categories.reduce((sum, cat) => sum + cat.value, 0);
 
   const categoryRowsHtml = dashboard.categories.length
     ? dashboard.categories
-        .map(
-          (cat) => `
+        .map((cat) => {
+          const share = totalCategorySpend > 0 ? Math.round((cat.value / totalCategorySpend) * 100) : 0;
+          return `
             <tr>
-              <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;">${escapeHtml(cat.name)}</td>
-              <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:right;font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(cat.value))}</td>
-            </tr>`,
-        )
+              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;color:#111111;">${escapeHtml(cat.name)}</td>
+              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;text-align:right;color:#71717a;font-variant-numeric:tabular-nums;">${share}%</td>
+              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;text-align:right;font-weight:600;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(cat.value))}</td>
+            </tr>`;
+        })
         .join("")
-    : `<tr><td colspan="2" style="padding:10px 12px;color:#6b7280;">Belum ada pengeluaran pada periode ini.</td></tr>`;
+    : `<tr><td colspan="3" style="padding:12px 14px;border-top:1px solid #e4e4e7;color:#71717a;">Belum ada pengeluaran pada periode ini.</td></tr>`;
 
   const rankingRowsHtml = topRanking.length
     ? topRanking
         .map(
           (item) => `
             <tr>
-              <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;">${escapeHtml(item.name)}</td>
-              <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;">${escapeHtml(
+              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;font-weight:500;color:#111111;">${escapeHtml(item.name)}</td>
+              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;color:#52525b;">${escapeHtml(
                 item.quantities.map(([unit, qty]) => `${numberFormatter.format(qty)} ${unit}`).join(" + ") || "—",
               )}</td>
-              <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:right;font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(item.amount))}</td>
-              <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;">${escapeHtml(item.status)}</td>
+              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;text-align:right;font-weight:600;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(item.amount))}</td>
+              <td style="padding:10px 14px;border-top:1px solid #e4e4e7;text-align:right;">
+                <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;${getMovementBadgeStyle(item.status)}">${escapeHtml(item.status)}</span>
+              </td>
             </tr>`,
         )
         .join("")
-    : `<tr><td colspan="4" style="padding:10px 12px;color:#6b7280;">Belum ada barang dari nota pada periode ini.</td></tr>`;
+    : `<tr><td colspan="4" style="padding:12px 14px;border-top:1px solid #e4e4e7;color:#71717a;">Belum ada barang dari nota pada periode ini.</td></tr>`;
 
   const noteHtml = note?.trim()
-    ? `<div style="margin:16px 0;padding:12px 14px;border-left:3px solid #087c67;background:#f8fafc;border-radius:6px;">
-         <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#475569;">Catatan dari ${escapeHtml(senderName)}</p>
-         <p style="margin:0;font-size:14px;color:#0f172a;white-space:pre-line;">${escapeHtml(note.trim())}</p>
+    ? `<div style="margin:0 0 20px;padding:14px 16px;border-left:3px solid #059669;background:#ecfdf5;border-radius:8px;">
+         <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#047857;">Catatan dari ${escapeHtml(senderName)}</p>
+         <p style="margin:0;font-size:14px;line-height:1.5;color:#111111;white-space:pre-line;">${escapeHtml(note.trim())}</p>
        </div>`
     : "";
 
@@ -213,100 +230,134 @@ export function buildFinanceReportEmail(input: ReportEmailBuildInput) {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(subject)}</title>
 </head>
-<body style="margin:0;padding:24px;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827;">
-  <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;overflow:hidden;">
-    <div style="padding:24px 24px 18px;border-bottom:1px solid #e5e7eb;">
-      <p style="margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:#087c67;">Onyxa · Laporan Keuangan</p>
-      <h1 style="margin:0;font-size:22px;line-height:1.3;color:#111827;">${escapeHtml(businessName)}</h1>
-      <p style="margin:6px 0 0;font-size:14px;color:#4b5563;">Periode ${escapeHtml(periodLabel)} · Dibuat ${escapeHtml(exportedDate)}</p>
+<body style="margin:0;padding:28px 16px;background:#f4f4f5;font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111111;-webkit-font-smoothing:antialiased;">
+  <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
+    <div style="padding:20px 24px;border-bottom:1px solid #e4e4e7;">
+      <table role="presentation" style="width:100%;border-collapse:collapse;">
+        <tr>
+          <td style="vertical-align:middle;">
+            <table role="presentation" style="border-collapse:collapse;">
+              <tr>
+                <td style="width:32px;height:32px;background:#111111;border-radius:9px;text-align:center;vertical-align:middle;color:#ffffff;font-size:16px;font-weight:700;">O</td>
+                <td style="padding-left:10px;font-size:18px;font-weight:700;letter-spacing:-0.02em;color:#111111;">Onyxa</td>
+              </tr>
+            </table>
+          </td>
+          <td style="text-align:right;vertical-align:middle;">
+            <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;font-size:11px;font-weight:600;">Laporan Keuangan</span>
+          </td>
+        </tr>
+      </table>
     </div>
 
     <div style="padding:24px;">
+      <h1 style="margin:0;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#111111;">${escapeHtml(businessName)}</h1>
+      <p style="margin:6px 0 20px;font-size:14px;color:#71717a;">Periode ${escapeHtml(periodLabel)} &middot; Dibuat ${escapeHtml(exportedDate)}</p>
+
       ${noteHtml}
 
-      <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:8px;margin:-8px;">
+      <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:8px;margin:-8px -8px 12px;">
         <tr>
-          <td style="width:50%;padding:14px;border:1px solid #e5e7eb;border-radius:12px;vertical-align:top;">
-            <p style="margin:0;font-size:12px;color:#6b7280;">Total Uang Masuk</p>
-            <p style="margin:6px 0 2px;font-size:20px;font-weight:700;color:#111827;">${escapeHtml(formatIdr(dashboard.income))}</p>
-            <p style="margin:0;font-size:12px;color:#6b7280;">Cash ${escapeHtml(formatIdr(cashTotal))} · QRIS ${escapeHtml(formatIdr(qrisTotal))}</p>
+          <td style="width:50%;padding:14px 16px;border:1px solid #e4e4e7;border-radius:12px;vertical-align:top;background:#ffffff;">
+            <p style="margin:0;font-size:12px;font-weight:500;color:#71717a;">Total uang masuk</p>
+            <p style="margin:6px 0 4px;font-size:20px;font-weight:700;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(dashboard.income))}</p>
+            <p style="margin:0;font-size:12px;color:#71717a;">Cash ${escapeHtml(formatIdr(cashTotal))} &middot; QRIS ${escapeHtml(formatIdr(qrisTotal))}</p>
           </td>
-          <td style="width:50%;padding:14px;border:1px solid #e5e7eb;border-radius:12px;vertical-align:top;">
-            <p style="margin:0;font-size:12px;color:#6b7280;">Pengeluaran Belanja</p>
-            <p style="margin:6px 0 2px;font-size:20px;font-weight:700;color:#111827;">${escapeHtml(formatIdr(dashboard.expense))}</p>
-            <p style="margin:0;font-size:12px;color:#6b7280;">${purchases.length} nota tersimpan</p>
+          <td style="width:50%;padding:14px 16px;border:1px solid #e4e4e7;border-radius:12px;vertical-align:top;background:#ffffff;">
+            <p style="margin:0;font-size:12px;font-weight:500;color:#71717a;">Pengeluaran belanja</p>
+            <p style="margin:6px 0 4px;font-size:20px;font-weight:700;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(dashboard.expense))}</p>
+            <p style="margin:0;font-size:12px;color:#71717a;">${purchases.length} nota tersimpan</p>
           </td>
         </tr>
         <tr>
-          <td style="width:50%;padding:14px;border:1px solid #e5e7eb;border-radius:12px;vertical-align:top;">
-            <p style="margin:0;font-size:12px;color:#6b7280;">Estimasi Profit Bersih</p>
-            <p style="margin:6px 0 2px;font-size:20px;font-weight:700;color:${dashboard.balance >= 0 ? "#087c67" : "#b91c1c"};">${escapeHtml(formatIdr(dashboard.balance))}</p>
-            <p style="margin:0;font-size:12px;color:#6b7280;">Selisih kas masuk &amp; belanja</p>
+          <td style="width:50%;padding:14px 16px;border:1px solid #e4e4e7;border-radius:12px;vertical-align:top;background:#ffffff;">
+            <p style="margin:0;font-size:12px;font-weight:500;color:#71717a;">Estimasi profit bersih</p>
+            <p style="margin:6px 0 4px;font-size:20px;font-weight:700;color:${dashboard.balance >= 0 ? "#047857" : "#dc2626"};font-variant-numeric:tabular-nums;">${escapeHtml(formatIdr(dashboard.balance))}</p>
+            <p style="margin:0;font-size:12px;color:#71717a;">Selisih kas masuk &amp; belanja</p>
           </td>
-          <td style="width:50%;padding:14px;border:1px solid #e5e7eb;border-radius:12px;vertical-align:top;">
-            <p style="margin:0;font-size:12px;color:#6b7280;">Rata-rata Setoran / Hari</p>
-            <p style="margin:6px 0 2px;font-size:20px;font-weight:700;color:#111827;">${escapeHtml(averageText)}</p>
-            <p style="margin:0;font-size:12px;color:#6b7280;">${settlements.length} entri (${dashboard.depositDays} hari setoran)</p>
+          <td style="width:50%;padding:14px 16px;border:1px solid #e4e4e7;border-radius:12px;vertical-align:top;background:#ffffff;">
+            <p style="margin:0;font-size:12px;font-weight:500;color:#71717a;">Rata-rata setoran / hari</p>
+            <p style="margin:6px 0 4px;font-size:20px;font-weight:700;color:#111111;font-variant-numeric:tabular-nums;">${escapeHtml(averageText)}</p>
+            <p style="margin:0;font-size:12px;color:#71717a;">${settlements.length} entri (${dashboard.depositDays} hari setoran)</p>
           </td>
         </tr>
       </table>
 
-      <h2 style="margin:24px 0 10px;font-size:15px;color:#111827;">Pengeluaran per Kategori Barang</h2>
-      <table style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;border-radius:10px;font-size:13px;">
-        <thead>
-          <tr style="background:#f9fafb;color:#4b5563;">
-            <th style="padding:8px 12px;text-align:left;border-bottom:1px solid #e5e7eb;">Kategori</th>
-            <th style="padding:8px 12px;text-align:right;border-bottom:1px solid #e5e7eb;">Nominal</th>
-          </tr>
-        </thead>
-        <tbody>${categoryRowsHtml}</tbody>
-      </table>
+      <div style="margin:20px 0 24px;">
+        <a href="${escapeHtml(dashboardUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 18px;border-radius:10px;background:#111111;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">Lihat di Beranda Onyxa &rarr;</a>
+      </div>
 
-      <h2 style="margin:24px 0 10px;font-size:15px;color:#111827;">Ringkasan Pergerakan Barang${dashboard.ranking.length > 10 ? " (10 Teratas)" : ""}</h2>
-      <table style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;border-radius:10px;font-size:13px;">
-        <thead>
-          <tr style="background:#f9fafb;color:#4b5563;">
-            <th style="padding:8px 12px;text-align:left;border-bottom:1px solid #e5e7eb;">Barang</th>
-            <th style="padding:8px 12px;text-align:left;border-bottom:1px solid #e5e7eb;">Qty</th>
-            <th style="padding:8px 12px;text-align:right;border-bottom:1px solid #e5e7eb;">Nominal</th>
-            <th style="padding:8px 12px;text-align:left;border-bottom:1px solid #e5e7eb;">Status</th>
-          </tr>
-        </thead>
-        <tbody>${rankingRowsHtml}</tbody>
-      </table>
+      <h2 style="margin:0 0 10px;font-size:15px;font-weight:600;color:#111111;">Pengeluaran per kategori barang</h2>
+      <div style="border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;margin-bottom:22px;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="background:#f4f4f5;color:#71717a;">
+              <th style="padding:9px 14px;text-align:left;font-weight:500;">Kategori</th>
+              <th style="padding:9px 14px;text-align:right;font-weight:500;">Porsi</th>
+              <th style="padding:9px 14px;text-align:right;font-weight:500;">Nominal</th>
+            </tr>
+          </thead>
+          <tbody>${categoryRowsHtml}</tbody>
+        </table>
+      </div>
 
-      <p style="margin:20px 0 0;font-size:12px;color:#6b7280;">
+      <h2 style="margin:0 0 10px;font-size:15px;font-weight:600;color:#111111;">Ringkasan pergerakan barang${dashboard.ranking.length > 10 ? " (10 teratas)" : ""}</h2>
+      <div style="border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="background:#f4f4f5;color:#71717a;">
+              <th style="padding:9px 14px;text-align:left;font-weight:500;">Barang</th>
+              <th style="padding:9px 14px;text-align:left;font-weight:500;">Qty</th>
+              <th style="padding:9px 14px;text-align:right;font-weight:500;">Nominal</th>
+              <th style="padding:9px 14px;text-align:right;font-weight:500;">Status</th>
+            </tr>
+          </thead>
+          <tbody>${rankingRowsHtml}</tbody>
+        </table>
+      </div>
+
+      <p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#71717a;">
         ${includeCsv
-          ? "Lampiran CSV disertakan bersama email ini untuk rincian setoran, nota pengeluaran, dan arus kas lengkap."
-          : "Email ini merupakan ringkasan laporan keuangan periode terkait (tanpa lampiran CSV)."}
+          ? "File CSV terlampir berisi rincian harian setoran, daftar nota pengeluaran, dan arus kas lengkap."
+          : "Email ini berisi ringkasan laporan keuangan periode terkait tanpa lampiran CSV."}
       </p>
     </div>
 
-    <div style="padding:14px 24px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">
-      Dikirim oleh ${escapeHtml(senderName)} melalui Onyxa.
+    <div style="padding:14px 24px;background:#f4f4f5;border-top:1px solid #e4e4e7;font-size:12px;color:#71717a;">
+      Dikirim oleh ${escapeHtml(senderName)} melalui <strong style="color:#111111;">Onyxa</strong>.
     </div>
   </div>
 </body>
 </html>`;
 
   const textLines = [
-    `LAPORAN KEUANGAN ${businessName.toUpperCase()}`,
+    `Onyxa — Ringkasan Laporan Keuangan ${businessName}`,
     `Periode: ${periodLabel} (${period.start} s/d ${period.end})`,
     `Tanggal dibuat: ${exportedDate}`,
     ...(note?.trim() ? ["", `Catatan (${senderName}): ${note.trim()}`] : []),
     "",
-    `Total Uang Masuk: ${formatIdr(dashboard.income)} (Cash ${formatIdr(cashTotal)}, QRIS ${formatIdr(qrisTotal)})`,
-    `Pengeluaran Belanja: ${formatIdr(dashboard.expense)} (${purchases.length} nota)`,
-    `Estimasi Profit Bersih: ${formatIdr(dashboard.balance)}`,
-    `Rata-rata Setoran/Hari: ${averageText} (${dashboard.depositDays} hari dengan setoran)`,
+    `Total uang masuk: ${formatIdr(dashboard.income)} (Cash ${formatIdr(cashTotal)}, QRIS ${formatIdr(qrisTotal)})`,
+    `Pengeluaran belanja: ${formatIdr(dashboard.expense)} (${purchases.length} nota tersimpan)`,
+    `Estimasi profit bersih: ${formatIdr(dashboard.balance)}`,
+    `Rata-rata setoran/hari: ${averageText} (${settlements.length} entri dari ${dashboard.depositDays} hari)`,
     "",
-    "Pengeluaran per Kategori:",
+    "Pengeluaran per kategori barang:",
     ...(dashboard.categories.length
       ? dashboard.categories.map((cat) => `- ${cat.name}: ${formatIdr(cat.value)}`)
-      : ["- Belum ada pengeluaran"]),
+      : ["- Belum ada pengeluaran pada periode ini"]),
+    "",
+    `Ringkasan pergerakan barang${dashboard.ranking.length > 10 ? " (10 teratas)" : ""}:`,
+    ...(topRanking.length
+      ? topRanking.map(
+          (item) =>
+            `- ${item.name} (${item.quantities.map(([unit, qty]) => `${numberFormatter.format(qty)} ${unit}`).join(" + ") || "—"}): ${formatIdr(item.amount)} [${item.status}]`,
+        )
+      : ["- Belum ada barang dari nota pada periode ini"]),
+    "",
+    `Lihat langsung di Beranda Onyxa: ${dashboardUrl}`,
     "",
     includeCsv
-      ? "Lampiran CSV lengkap disertakan pada email ini."
+      ? "File CSV rincian lengkap terlampir bersama email ini."
       : "Dikirim tanpa lampiran CSV.",
   ];
 

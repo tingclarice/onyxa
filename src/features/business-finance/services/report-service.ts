@@ -10,7 +10,7 @@ import {
   listPeriodPurchases,
   listPeriodSettlementDetails,
 } from "../repository/finance-repository";
-import { sendSmtpReportEmail } from "../repository/smtp-mailer";
+import { getAppBaseUrl, sendSmtpReportEmail } from "../repository/smtp-mailer";
 import {
   ReportExportError,
   reportPeriodSchema,
@@ -91,6 +91,7 @@ export async function sendPeriodReportEmail(
 
   const period = { start: parsed.data.start, end: parsed.data.end };
   const report = await loadOwnerReportData(businessId, userId, period, now);
+  const dashboardUrl = `${getAppBaseUrl()}/beranda?start=${encodeURIComponent(period.start)}&end=${encodeURIComponent(period.end)}`;
 
   const email = buildFinanceReportEmail({
     businessName: report.context.businessName,
@@ -100,6 +101,7 @@ export async function sendPeriodReportEmail(
     settlements: report.settlements,
     purchases: report.purchaseDetails,
     senderName: report.context.userName,
+    dashboardUrl,
     note: parsed.data.note,
     includeCsv: parsed.data.includeCsv,
   });
