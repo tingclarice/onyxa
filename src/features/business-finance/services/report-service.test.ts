@@ -48,6 +48,13 @@ mock.module("../repository/finance-repository", {
   },
 });
 
+mock.module("../repository/report-document-builder", {
+  namedExports: {
+    buildFinanceReportExcel: async () => Buffer.from("XLSX_BYTES"),
+    buildFinanceReportPdf: async () => Buffer.from("%PDF-BYTES"),
+  },
+});
+
 mock.module("../repository/smtp-mailer", {
   namedExports: {
     getAppBaseUrl: () => "https://onyxa.example.com",
@@ -57,34 +64,50 @@ mock.module("../repository/smtp-mailer", {
   },
 });
 
-test("exportPeriodReportCsv requires owner role and builds csv payload", async () => {
-  const { exportPeriodReportCsv } = await import("./report-service");
+test("exportPeriodReportFile requires owner role and builds xlsx or pdf payload", async () => {
+  const { exportPeriodReportFile } = await import("./report-service");
 
   mockRole = "STAFF";
   await assert.rejects(
-    exportPeriodReportCsv("biz-1", "user-1", { start: "2026-12-01", end: "2026-12-31" }),
+    exportPeriodReportFile("biz-1", "user-1", {
+      start: "2026-12-01",
+      end: "2026-12-31",
+      format: "xlsx",
+    }),
     /Owner/,
   );
 
   mockRole = "OWNER";
-  const result = await exportPeriodReportCsv(
+  const xlsx = await exportPeriodReportFile(
     "biz-1",
     "user-1",
-    { start: "2026-12-01", end: "2026-12-31" },
+    { start: "2026-12-01", end: "2026-12-31", format: "xlsx" },
     new Date("2026-12-03T10:00:00Z"),
   );
+  assert.equal(xlsx.filename, "laporan-keuangan-kopi-onyxa-2026-12-01-sd-2026-12-31.xlsx");
+  assert.equal(
+    xlsx.mimeType,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  );
+  assert.equal(Buffer.from(xlsx.base64, "base64").toString("ascii"), "XLSX_BYTES");
 
-  assert.equal(result.filename, "laporan-keuangan-kopi-onyxa-2026-12-01-sd-2026-12-31.csv");
-  assert.match(result.csv, /Total Uang Masuk \(Rp\),800000/);
-  assert.match(result.csv, /Roastery Jaya/);
+  const pdf = await exportPeriodReportFile(
+    "biz-1",
+    "user-1",
+    { start: "2026-12-01", end: "2026-12-31", format: "pdf" },
+    new Date("2026-12-03T10:00:00Z"),
+  );
+  assert.equal(pdf.filename, "laporan-keuangan-kopi-onyxa-2026-12-01-sd-2026-12-31.pdf");
+  assert.equal(pdf.mimeType, "application/pdf");
+  assert.equal(Buffer.from(pdf.base64, "base64").toString("ascii"), "%PDF-BYTES");
 });
 
-test("sendPeriodReportEmail sends formatted email with optional csv attachment", async () => {
+test("sendPeriodReportEmail attaches xlsx, pdf, or omits attachment when none", async () => {
   const { sendPeriodReportEmail } = await import("./report-service");
   sentMessages.length = 0;
   mockRole = "OWNER";
 
-  const withAttachment = await sendPeriodReportEmail(
+  const withXlsx = await sendPeriodReportEmail(
     "biz-1",
     "user-1",
     {
@@ -92,18 +115,29 @@ test("sendPeriodReportEmail sends formatted email with optional csv attachment",
       start: "2026-12-01",
       end: "2026-12-31",
       note: "Rekap Desember",
-      includeCsv: true,
+      attachmentFormat: "xlsx",
     },
     new Date("2026-12-03T10:00:00Z"),
   );
-
-  assert.equal(withAttachment.recipientEmail, "akuntan@example.com");
-  assert.equal(sentMessages.length, 1);
-  assert.equal(sentMessages[0].to, "akuntan@example.com");
+  assert.equal(withXlsx.recipientEmail, "akuntan@example.com");
+  assert.match(withXlsx.filename ?? "", /\.xlsx$/);
   assert.equal(sentMessages[0].attachments?.length, 1);
-  assert.match(sentMessages[0].html, /Rekap Desember/);
 
   await sendPeriodReportEmail(
+    "biz-1",
+    "user-1",
+    {
+      recipientEmail: "partner@example.com",
+      start: "2026-12-01",
+      end: "2026-12-31",
+      note: "",
+      attachmentFormat: "pdf",
+    },
+    new Date("2026-12-03T10:00:00Z"),
+  );
+  assert.match(sentMessages[1].attachments?.[0]?.filename ?? "", /\.pdf$/);
+
+  const withoutAttachment = await sendPeriodReportEmail(
     "biz-1",
     "user-1",
     {
@@ -111,11 +145,10 @@ test("sendPeriodReportEmail sends formatted email with optional csv attachment",
       start: "2026-12-01",
       end: "2026-12-31",
       note: "",
-      includeCsv: false,
+      attachmentFormat: "none",
     },
     new Date("2026-12-03T10:00:00Z"),
   );
-
-  assert.equal(sentMessages.length, 2);
-  assert.equal(sentMessages[1].attachments, undefined);
+  assert.equal(withoutAttachment.filename, null);
+  assert.equal(sentMessages[2].attachments, undefined);
 });

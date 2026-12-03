@@ -33,9 +33,13 @@ mock.module("../services/finance-service", {
 
 mock.module("../services/report-service", {
   namedExports: {
-    exportPeriodReportCsv: async () => ({
-      filename: "laporan-keuangan-onyxa-2026-12-01-sd-2026-12-31.csv",
-      csv: "\uFEFFLAPORAN",
+    exportPeriodReportFile: async (_biz: string, _user: string, input: { format: "xlsx" | "pdf" }) => ({
+      filename: `laporan-keuangan-onyxa-2026-12-01-sd-2026-12-31.${input.format}`,
+      mimeType:
+        input.format === "pdf"
+          ? "application/pdf"
+          : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      base64: Buffer.from("TEST_FILE").toString("base64"),
     }),
     sendPeriodReportEmail: async (_biz: string, _user: string, input: { recipientEmail: string }) => {
       if (shouldFailSmtp) {
@@ -43,30 +47,49 @@ mock.module("../services/report-service", {
       }
       return {
         recipientEmail: input.recipientEmail,
-        filename: "laporan.csv",
+        filename: "laporan.xlsx",
       };
     },
   },
 });
 
-test("exportReportCsvAction validates period, checks owner role, and returns csv payload", async () => {
-  const { exportReportCsvAction } = await import("./actions");
+test("exportReportFileAction validates period/format, checks owner role, and returns base64 payload", async () => {
+  const { exportReportFileAction } = await import("./actions");
 
   currentRole = "STAFF";
   await assert.rejects(
-    exportReportCsvAction({ start: "2026-12-01", end: "2026-12-31" }),
+    exportReportFileAction({ start: "2026-12-01", end: "2026-12-31", format: "xlsx" }),
     /redirect:\/scan/,
   );
 
   currentRole = "OWNER";
-  const invalid = await exportReportCsvAction({ start: "2026-12-31", end: "2026-12-01" });
+  const invalid = await exportReportFileAction({
+    start: "2026-12-31",
+    end: "2026-12-01",
+    format: "pdf",
+  });
   assert.equal(invalid.ok, false);
 
-  const valid = await exportReportCsvAction({ start: "2026-12-01", end: "2026-12-31" });
-  assert.equal(valid.ok, true);
-  if (valid.ok) {
-    assert.match(valid.filename, /\.csv$/);
-    assert.match(valid.csv, /LAPORAN/);
+  const validXlsx = await exportReportFileAction({
+    start: "2026-12-01",
+    end: "2026-12-31",
+    format: "xlsx",
+  });
+  assert.equal(validXlsx.ok, true);
+  if (validXlsx.ok) {
+    assert.match(validXlsx.filename, /\.xlsx$/);
+    assert.equal(Buffer.from(validXlsx.base64, "base64").toString("ascii"), "TEST_FILE");
+  }
+
+  const validPdf = await exportReportFileAction({
+    start: "2026-12-01",
+    end: "2026-12-31",
+    format: "pdf",
+  });
+  assert.equal(validPdf.ok, true);
+  if (validPdf.ok) {
+    assert.match(validPdf.filename, /\.pdf$/);
+    assert.equal(validPdf.mimeType, "application/pdf");
   }
 });
 
@@ -85,7 +108,7 @@ test("sendReportEmailAction validates form input and masks unexpected errors", a
   goodForm.set("recipientEmail", "Partner@Example.com");
   goodForm.set("start", "2026-12-01");
   goodForm.set("end", "2026-12-31");
-  goodForm.set("includeCsv", "on");
+  goodForm.set("attachmentFormat", "pdf");
 
   shouldFailSmtp = true;
   const failed = await sendReportEmailAction(goodForm);

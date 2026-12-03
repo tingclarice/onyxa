@@ -1,16 +1,18 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
-import { Download, Mail } from "lucide-react";
-import { Dialog } from "radix-ui";
+import { ChevronDown, Download, FileSpreadsheet, FileText, Mail } from "lucide-react";
+import { Dialog, DropdownMenu } from "radix-ui";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { DashboardPeriod } from "../types/finance";
-import { exportReportCsvAction, sendReportEmailAction } from "./actions";
+import type { DashboardPeriod, ExportFormat } from "../types/finance";
+import { exportReportFileAction, sendReportEmailAction } from "./actions";
 
-function triggerCsvDownload(filename: string, csv: string) {
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+function triggerBase64Download(filename: string, mimeType: string, base64: string) {
+  const binary = atob(base64);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const blob = new Blob([bytes], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -33,24 +35,31 @@ export function ReportExportControls({
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [error, setError] = useState("");
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [exportPending, startExport] = useTransition();
   const [emailPending, startEmail] = useTransition();
 
-  function handleExportCsv() {
+  function handleExport(format: ExportFormat) {
+    setExportingFormat(format);
     startExport(async () => {
       try {
-        const result = await exportReportCsvAction({
+        const result = await exportReportFileAction({
           start: period.start,
           end: period.end,
+          format,
         });
         if (!result.ok) {
           toast.error(result.message);
           return;
         }
-        triggerCsvDownload(result.filename, result.csv);
-        toast.success(`CSV berhasil diunduh (${result.filename}).`);
+        triggerBase64Download(result.filename, result.mimeType, result.base64);
+        toast.success(
+          `${format === "xlsx" ? "Excel" : "PDF"} berhasil diunduh (${result.filename}).`,
+        );
       } catch {
-        toast.error("Gagal mengunduh file CSV. Coba lagi.");
+        toast.error("Gagal mengunduh file laporan. Coba lagi.");
+      } finally {
+        setExportingFormat(null);
       }
     });
   }
@@ -74,18 +83,50 @@ export function ReportExportControls({
     });
   }
 
+  const exportLabel = exportPending
+    ? exportingFormat === "pdf"
+      ? "Membuat PDF…"
+      : "Membuat Excel…"
+    : "Export";
+
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={exportPending || emailPending}
-        onClick={handleExportCsv}
-      >
-        <Download aria-hidden="true" />
-        {exportPending ? "Menyiapkan…" : "Export CSV"}
-      </Button>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={exportPending || emailPending}
+          >
+            <Download aria-hidden="true" />
+            {exportLabel}
+            <ChevronDown aria-hidden="true" className="opacity-70" />
+          </Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="end"
+            sideOffset={6}
+            className="z-50 min-w-44 rounded-xl border bg-popover p-1 text-popover-foreground shadow-md"
+          >
+            <DropdownMenu.Item
+              onSelect={() => handleExport("xlsx")}
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none hover:bg-muted focus:bg-muted"
+            >
+              <FileSpreadsheet aria-hidden="true" className="size-4 text-emerald-600" />
+              <span>Export Excel (.xlsx)</span>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
+              onSelect={() => handleExport("pdf")}
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none hover:bg-muted focus:bg-muted"
+            >
+              <FileText aria-hidden="true" className="size-4 text-rose-600" />
+              <span>Export PDF (.pdf)</span>
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
 
       <Dialog.Root
         open={dialogOpen}
@@ -141,6 +182,19 @@ export function ReportExportControls({
               </div>
 
               <label className="grid gap-1.5 text-sm font-medium">
+                Lampiran file laporan
+                <select
+                  name="attachmentFormat"
+                  defaultValue="xlsx"
+                  className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full rounded-md border px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
+                >
+                  <option value="xlsx">Excel (.xlsx) — Multi-sheet lengkap</option>
+                  <option value="pdf">PDF (.pdf) — Dokumen siap cetak</option>
+                  <option value="none">Tanpa lampiran file (ringkasan email saja)</option>
+                </select>
+              </label>
+
+              <label className="grid gap-1.5 text-sm font-medium">
                 Catatan (opsional)
                 <textarea
                   name="note"
@@ -149,16 +203,6 @@ export function ReportExportControls({
                   placeholder="Misal: Laporan keuangan bulan berjalan untuk rekonsiliasi pajak."
                   className="border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50"
                 />
-              </label>
-
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name="includeCsv"
-                  defaultChecked
-                  className="size-4 accent-primary"
-                />
-                Lampirkan file CSV rincian transaksi
               </label>
 
               {error && (
