@@ -23,8 +23,8 @@ export function MovementRanking({ items }: { items: Ranking[] }) {
   return <section className="min-w-0 self-start rounded-xl border bg-card">
     <div className="space-y-1 p-5"><h2 className="text-lg font-semibold">Peringkat pergerakan barang</h2>
       <p className="text-sm text-muted-foreground">Diurutkan dari jeda restock terpendek dalam periode yang dipilih. Cepat jika rata-rata 7 hari atau kurang.</p></div>
-    <div className="overflow-x-auto"><table className="w-full min-w-[35rem] border-collapse text-left text-sm">
-      <thead className="sticky top-0 z-10 border-y-2 border-border bg-muted/85 text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur-xs">
+    <div className="max-h-[70vh] overflow-auto"><table className="w-full min-w-[35rem] border-collapse text-left text-sm">
+      <thead className="sticky top-0 z-10 border-y-2 border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <tr className="divide-x divide-border/50">
           <th scope="col" className="w-10 px-2 py-2.5 text-center">No.</th>
           {["Nama barang","Total qty masuk","Total nominal","Rata-rata restock","Status"].map((label) =>

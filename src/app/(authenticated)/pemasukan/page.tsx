@@ -18,10 +18,10 @@ export default async function PemasukanPage({ searchParams }: PageProps<"/pemasu
         <p className="mt-1 text-muted-foreground">Riwayat setoran usaha dari Cash dan QRIS.</p></div>
       <SettlementForm today={today} />
     </header>
-    <div className="overflow-x-auto rounded-xl border bg-card">
+    <div className="max-h-[70vh] overflow-auto rounded-xl border bg-card">
       <table className="w-full min-w-[35rem] border-collapse text-left text-sm tabular-nums">
         <caption className="sr-only">Riwayat pencatatan pemasukan</caption>
-        <thead className="sticky top-0 z-10 border-b-2 border-border bg-muted/85 text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur-xs">
+        <thead className="sticky top-0 z-10 border-b-2 border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           <tr className="divide-x divide-border/50">
             <th className="w-10 px-2 py-2.5 text-center" scope="col">No.</th>
             {["Tanggal", "Cash", "QRIS", "Jumlah setoran", "Dicatat oleh"].map((label) =>

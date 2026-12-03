@@ -28,9 +28,9 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       </header>
       <section aria-labelledby="barang">
         <h2 id="barang" className="mb-3 text-lg font-semibold">Barang yang dibeli</h2>
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <div className="max-h-[70vh] overflow-auto rounded-xl border bg-card">
           <table className="w-full border-collapse text-left text-sm tabular-nums">
-            <thead className="sticky top-0 z-10 border-b-2 border-border bg-muted/85 text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur-xs">
+            <thead className="sticky top-0 z-10 border-b-2 border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <tr className="divide-x divide-border/50">
                 <th scope="col" className="w-10 px-2 py-2.5 text-center">No.</th>
                 <th scope="col" className="px-3 py-2.5">Barang</th>
