@@ -61,6 +61,29 @@ export interface SpeedflowSegment {
   hasCountDiscrepancy: boolean;
 }
 
+export type SpeedflowChartPeriod = "daily" | "weekly" | "monthly";
+export type SpeedflowPointLevel = "high" | "normal" | "slow";
+
+export interface SpeedflowChartPoint {
+  /** Stable bucket key (segment range, ISO week start YYYY-MM-DD, or YYYY-MM). */
+  key: string;
+  startDate: string;
+  endDate: string;
+  activeDays: number;
+  unitsSold: number;
+  /** Normalized pace in units/day before period multiplier. */
+  ratePerDay: number;
+  /** Displayed value scaled to the selected period (x1, x7, or x30). */
+  rate: number;
+  level: SpeedflowPointLevel;
+}
+
+export interface SpeedflowChartSeries {
+  points: SpeedflowChartPoint[];
+  /** Weighted average pace scaled to the selected period (x1, x7, or x30). */
+  averageRate: number;
+}
+
 /** Live operational velocity (Mode 1: Unified 30-day Segment-Chain). */
 export interface SpeedflowResult {
   speedflowPerDay: number;
@@ -173,6 +196,8 @@ export interface ItemMovementDetail extends ItemMovement {
   snapshots: StockSnapshotRecord[];
   /** Retroactive anchor-to-anchor reconciliations, newest first. */
   audits: OpnameAuditResult[];
+  /** All chronological segments (oldest first) for the moving-speed chart. */
+  allSegments: SpeedflowSegment[];
   /** ISO-8601 timestamp when the next standalone opname is allowed, or null if ready. */
   nextOpnameAllowedAt: string | null;
 }

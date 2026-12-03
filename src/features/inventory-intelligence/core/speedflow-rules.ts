@@ -4,6 +4,10 @@ import type {
   ItemMovement,
   OpnameAuditResult,
   RestockEvent,
+  SpeedflowChartPeriod,
+  SpeedflowChartPoint,
+  SpeedflowChartSeries,
+  SpeedflowPointLevel,
   SpeedflowResult,
   SpeedflowSegment,
   StockSnapshotRecord,
@@ -36,6 +40,8 @@ export const SLOW_MOVING_PERCENTILE = 0.2;
 export const FAST_MOVING_PERCENTILE = 0.8;
 export const MIN_ITEMS_FOR_PERCENTILE = 5;
 export const OPNAME_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+export const HIGH_SPEED_RATIO = 1.2;
+export const SLOW_SPEED_RATIO = 0.7;
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -522,4 +528,108 @@ export function calculateOpnameAuditHistory(
     audits.push(calculateOpnameAudit(sorted[i - 1], sorted[i], restocks));
   }
   return audits.reverse();
+}
+
+const CHART_MULTIPLIER: Record<SpeedflowChartPeriod, number> = {
+  daily: 1,
+  weekly: 7,
+  monthly: 30,
+};
+
+function mondayOfWeek(dateKey: string): string {
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  const offset = (d.getUTCDay() + 6) % 7;
+  return addDays(dateKey, -offset);
+}
+
+/**
+ * Aggregates completed segments (days > 0) into daily, weekly, or monthly
+ * chart buckets, scaling rates to units/hari, units/minggu, or units/bulan
+ * and tagging each bucket as "high", "normal", or "slow" vs. the item's average.
+ */
+export function buildSpeedflowSeries(
+  segments: SpeedflowSegment[],
+  period: SpeedflowChartPeriod,
+): SpeedflowChartSeries {
+  const activeSegments = segments.filter((segment) => segment.days > 0);
+  if (activeSegments.length === 0) {
+    return { points: [], averageRate: 0 };
+  }
+
+  const multiplier = CHART_MULTIPLIER[period];
+  interface RawBucket {
+    key: string;
+    startDate: string;
+    endDate: string;
+    activeDays: number;
+    unitsSold: number;
+  }
+
+  const rawBuckets: RawBucket[] = [];
+
+  if (period === "daily") {
+    for (const [index, segment] of activeSegments.entries()) {
+      rawBuckets.push({
+        key: `${segment.startDate}_${segment.endDate}_${index}`,
+        startDate: segment.startDate,
+        endDate: segment.endDate,
+        activeDays: segment.days,
+        unitsSold: segment.unitsSold,
+      });
+    }
+  } else {
+    const bucketMap = new Map<string, RawBucket>();
+    for (const segment of activeSegments) {
+      const dailyUnits = segment.unitsSold / segment.days;
+      for (let offset = 0; offset < segment.days; offset++) {
+        const day = addDays(segment.startDate, offset);
+        const key = period === "weekly" ? mondayOfWeek(day) : day.slice(0, 7);
+        const existing = bucketMap.get(key);
+        if (existing) {
+          existing.activeDays += 1;
+          existing.unitsSold += dailyUnits;
+          if (day > existing.endDate) existing.endDate = day;
+        } else {
+          bucketMap.set(key, {
+            key,
+            startDate: period === "weekly" ? key : `${key}-01`,
+            endDate: period === "weekly" ? addDays(key, 6) : day,
+            activeDays: 1,
+            unitsSold: dailyUnits,
+          });
+        }
+      }
+    }
+    rawBuckets.push(
+      ...[...bucketMap.values()].sort((a, b) => a.key.localeCompare(b.key)),
+    );
+  }
+
+  const totalUnits = rawBuckets.reduce((sum, bucket) => sum + bucket.unitsSold, 0);
+  const totalDays = rawBuckets.reduce((sum, bucket) => sum + bucket.activeDays, 0);
+  const avgPerDay = totalDays > 0 ? totalUnits / totalDays : 0;
+  const averageRate = avgPerDay * multiplier;
+
+  const points: SpeedflowChartPoint[] = rawBuckets.map((bucket) => {
+    const ratePerDay = bucket.activeDays > 0 ? bucket.unitsSold / bucket.activeDays : 0;
+    const rate = ratePerDay * multiplier;
+    let level: SpeedflowPointLevel = "normal";
+    if (avgPerDay <= 0 || ratePerDay === 0 || ratePerDay < avgPerDay * SLOW_SPEED_RATIO) {
+      level = "slow";
+    } else if (ratePerDay >= avgPerDay * HIGH_SPEED_RATIO) {
+      level = "high";
+    }
+    return {
+      key: bucket.key,
+      startDate: bucket.startDate,
+      endDate: bucket.endDate,
+      activeDays: bucket.activeDays,
+      unitsSold: bucket.unitsSold,
+      ratePerDay,
+      rate,
+      level,
+    };
+  });
+
+  return { points, averageRate };
 }

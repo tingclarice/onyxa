@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ItemMovementDetail } from "../types/inventory";
 import { MovementBadge } from "./movement-badge";
+import { MovingSpeedChart } from "./moving-speed-chart";
 import {
   formatDays,
   formatQuantity,
@@ -84,6 +85,12 @@ export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
           />
         )}
       </dl>
+
+      <MovingSpeedChart
+        segments={item.allSegments}
+        baseUnit={baseUnit}
+        period={period}
+      />
     </section>
   );
 }

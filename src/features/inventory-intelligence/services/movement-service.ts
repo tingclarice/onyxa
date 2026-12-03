@@ -5,8 +5,9 @@ import type {
   RestockEvent,
   StockSnapshotRecord,
 } from "../types/inventory";
-import { combineSameDayPurchases } from "../core/burn-rate-rules";
+import { combineSameDayPurchases, toLocalDateKey } from "../core/burn-rate-rules";
 import {
+  buildSegmentChain,
   calculateLiveSpeedflow,
   calculateOpnameAuditHistory,
   classifyStoreFsn,
@@ -77,6 +78,7 @@ export async function getItemMovementDetail(
   const purchases = combineSameDayPurchases(history.purchases).reverse();
   const sortedSnapshots = sortSnapshotsChronologically(itemSnapshots);
   const audits = calculateOpnameAuditHistory(sortedSnapshots, restocks);
+  const allSegments = buildSegmentChain(restocks, itemSnapshots, toLocalDateKey(now)).segments;
   const nextOpnameAllowedAt = getNextOpnameAllowedAt(itemSnapshots, now);
 
   return {
@@ -84,6 +86,7 @@ export async function getItemMovementDetail(
     purchases,
     snapshots: [...sortedSnapshots].reverse(),
     audits,
+    allSegments,
     nextOpnameAllowedAt,
   };
 }

@@ -168,6 +168,15 @@ test("formatSpeedRate and MovementExplanation support Harian, Mingguan, and Bula
         purchases: [],
         snapshots: [],
         audits: [],
+        allSegments: [
+          {
+            startDate: "2026-11-10",
+            endDate: "2026-11-15",
+            days: 5,
+            unitsSold: 10,
+            hasCountDiscrepancy: false,
+          },
+        ],
         nextOpnameAllowedAt: null,
       },
     }),
@@ -177,4 +186,8 @@ test("formatSpeedRate and MovementExplanation support Harian, Mingguan, and Bula
   assert.match(html, />Mingguan</);
   assert.match(html, />Bulanan</);
   assert.match(html, /2 kg\/hari/);
+  assert.match(html, /aria-label="Grafik kecepatan jual barang"/);
+  assert.match(html, />Tinggi</);
+  assert.match(html, />Normal</);
+  assert.match(html, />Lambat</);
 });

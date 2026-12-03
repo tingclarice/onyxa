@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 import type { RestockEvent, StockSnapshotRecord } from "../types/inventory";
 import {
   buildSegmentChain,
+  buildSpeedflowSeries,
   calculateLiveSpeedflow,
   calculateOpnameAudit,
   calculateOpnameAuditHistory,
@@ -373,5 +374,55 @@ describe("Mode 2: Retroactive Opname Audit", () => {
     assert.equal(history[0].auditSpeedflow, 4);
     assert.equal(history[1].actualUnitsOut, 10);
     assert.equal(history[1].auditSpeedflow, 2);
+  });
+});
+
+describe("Moving Speed Chart Series (daily / weekly / monthly)", () => {
+  const sampleSegments = [
+    { startDate: "2026-11-02", endDate: "2026-11-02", days: 0, unitsSold: 0, hasCountDiscrepancy: false },
+    { startDate: "2026-11-02", endDate: "2026-11-09", days: 7, unitsSold: 70, hasCountDiscrepancy: false }, // 10/day (high)
+    { startDate: "2026-11-09", endDate: "2026-11-16", days: 7, unitsSold: 35, hasCountDiscrepancy: false }, // 5/day (normal)
+    { startDate: "2026-11-16", endDate: "2026-11-23", days: 7, unitsSold: 7, hasCountDiscrepancy: false },  // 1/day (slow)
+  ];
+
+  test("daily series excludes 0-day segments and classifies high, normal, and slow periods", () => {
+    const series = buildSpeedflowSeries(sampleSegments, "daily");
+    assert.equal(series.points.length, 3);
+    assert.ok(Math.abs(series.averageRate - 112 / 21) < 1e-9);
+    assert.deepEqual(
+      series.points.map((p) => [p.rate, p.level]),
+      [
+        [10, "high"],
+        [5, "normal"],
+        [1, "slow"],
+      ],
+    );
+  });
+
+  test("weekly series scales bucket rates to units per week", () => {
+    const series = buildSpeedflowSeries(sampleSegments, "weekly");
+    assert.equal(series.points.length, 3);
+    assert.deepEqual(
+      series.points.map((p) => [p.key, Math.round(p.rate)]),
+      [
+        ["2026-11-02", 70],
+        ["2026-11-09", 35],
+        ["2026-11-16", 7],
+      ],
+    );
+  });
+
+  test("monthly series splits cross-month segments and scales partial months to 30 days", () => {
+    const crossMonth = [
+      { startDate: "2026-11-28", endDate: "2026-12-03", days: 5, unitsSold: 25, hasCountDiscrepancy: false }, // 5/day
+    ];
+    const series = buildSpeedflowSeries(crossMonth, "monthly");
+    assert.equal(series.points.length, 2);
+    assert.equal(series.points[0].key, "2026-11");
+    assert.equal(series.points[0].activeDays, 3); // Nov 28, 29, 30
+    assert.equal(series.points[0].rate, 150); // 5/day * 30
+    assert.equal(series.points[1].key, "2026-12");
+    assert.equal(series.points[1].activeDays, 2); // Dec 1, 2
+    assert.equal(series.points[1].rate, 150); // 5/day * 30
   });
 });
