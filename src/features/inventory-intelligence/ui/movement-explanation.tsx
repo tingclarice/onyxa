@@ -1,9 +1,19 @@
+"use client";
+
+import { useState } from "react";
 import type { ItemMovementDetail } from "../types/inventory";
 import { MovementBadge } from "./movement-badge";
-import { formatDays, formatPerDay, formatQuantity } from "./movement-format";
+import {
+  formatDays,
+  formatQuantity,
+  formatSpeedRate,
+  SPEED_RATE_PERIODS,
+  type SpeedRatePeriod,
+} from "./movement-format";
 
 /** Item page: plain-language movement & stock metrics behind the badges. */
 export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
+  const [period, setPeriod] = useState<SpeedRatePeriod>("daily");
   const { fsn, speedflow, baseUnit } = item;
   const confidenceText =
     speedflow.confidence === "CALIBRATED"
@@ -20,13 +30,39 @@ export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
         <h2 id="movement-title" className="text-lg font-semibold">
           Pergerakan Barang
         </h2>
-        <MovementBadge fsn={fsn} />
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Rentang kecepatan jual"
+            className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs"
+          >
+            {SPEED_RATE_PERIODS.map((option) => {
+              const active = period === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPeriod(option.value)}
+                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                    active
+                      ? "bg-background text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          <MovementBadge fsn={fsn} />
+        </div>
       </div>
 
       <dl className="grid gap-4 sm:grid-cols-2">
         <Fact
-          label="Kecepatan jual (30 hari)"
-          value={formatPerDay(speedflow.speedflowPerDay, baseUnit)}
+          label="Kecepatan jual"
+          value={formatSpeedRate(speedflow.speedflowPerDay, baseUnit, period)}
         />
         <Fact label="Tingkat keyakinan" value={confidenceText} />
         <Fact

@@ -10,9 +10,36 @@ export function unitLabel(unit: BaseUnit): string {
   return UNIT_LABELS[unit];
 }
 
+export type SpeedRatePeriod = "daily" | "weekly" | "monthly";
+
+const SPEED_RATE_CONFIG: Record<
+  SpeedRatePeriod,
+  { label: string; multiplier: number; unitSuffix: string }
+> = {
+  daily: { label: "Harian", multiplier: 1, unitSuffix: "hari" },
+  weekly: { label: "Mingguan", multiplier: 7, unitSuffix: "minggu" },
+  monthly: { label: "Bulanan", multiplier: 30, unitSuffix: "bulan" },
+};
+
+export const SPEED_RATE_PERIODS: { value: SpeedRatePeriod; label: string }[] = [
+  { value: "daily", label: SPEED_RATE_CONFIG.daily.label },
+  { value: "weekly", label: SPEED_RATE_CONFIG.weekly.label },
+  { value: "monthly", label: SPEED_RATE_CONFIG.monthly.label },
+];
+
 /** "2 kg/hari", "0,7 liter/hari" */
 export function formatPerDay(amount: number, unit: BaseUnit): string {
   return `${numberFormatter.format(amount)} ${unitLabel(unit)}/hari`;
+}
+
+/** Formats a per-day speed as "2 kg/hari", "14 kg/minggu", or "60 kg/bulan". */
+export function formatSpeedRate(
+  perDayAmount: number,
+  unit: BaseUnit,
+  period: SpeedRatePeriod = "daily",
+): string {
+  const { multiplier, unitSuffix } = SPEED_RATE_CONFIG[period];
+  return `${numberFormatter.format(perDayAmount * multiplier)} ${unitLabel(unit)}/${unitSuffix}`;
 }
 
 /** "2 kg", "0,5 liter" */

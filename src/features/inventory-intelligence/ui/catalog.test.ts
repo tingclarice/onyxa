@@ -133,3 +133,48 @@ test("recordStockOpnameAction rejects empty input and accepts explicit 0", async
     { itemId: id, countedQty: 0, recordedAt: "2026-11-27" },
   ]);
 });
+
+test("formatSpeedRate and MovementExplanation support Harian, Mingguan, and Bulanan speed filter", async () => {
+  const { formatSpeedRate } = await import("./movement-format");
+  const { MovementExplanation } = await import("./movement-explanation");
+
+  assert.equal(formatSpeedRate(2, "KG", "daily"), "2 kg/hari");
+  assert.equal(formatSpeedRate(2, "KG", "weekly"), "14 kg/minggu");
+  assert.equal(formatSpeedRate(2, "KG", "monthly"), "60 kg/bulan");
+  assert.equal(formatSpeedRate(0.2, "KG", "monthly"), "6 kg/bulan");
+
+  const html = renderToStaticMarkup(
+    createElement(MovementExplanation, {
+      item: {
+        itemId: id,
+        name: "Gula",
+        baseUnit: "KG",
+        lastPurchase: null,
+        fsn: { status: "NORMAL", recommendedAction: null },
+        speedflow: {
+          speedflowPerDay: 2,
+          confidence: "CALIBRATED",
+          windowDays: 30,
+          todaysAmount: 10,
+          estCurrentStock: 10,
+          daysOnHand: 5,
+          daysSinceLastEvent: 0,
+          lastEventDate: "2026-11-20",
+          firstEventDate: "2026-11-01",
+          hasCountDiscrepancy: false,
+          completedSegments: 2,
+          segments: [],
+        },
+        purchases: [],
+        snapshots: [],
+        audits: [],
+        nextOpnameAllowedAt: null,
+      },
+    }),
+  );
+  assert.match(html, /aria-label="Rentang kecepatan jual"/);
+  assert.match(html, /aria-pressed="true"[^>]*>Harian</);
+  assert.match(html, />Mingguan</);
+  assert.match(html, />Bulanan</);
+  assert.match(html, /2 kg\/hari/);
+});
