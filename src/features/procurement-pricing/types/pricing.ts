@@ -1,4 +1,4 @@
-// Shapes for tracking item unit prices, EMA baselines, Purchase Price Variance (PPV),
+// Shapes for tracking item unit prices, Purchase Price Variance (PPV),
 // and cross-supplier price comparisons from saved receipts.
 
 export type BaseUnit = "KG" | "LITER" | "PCS";
@@ -35,7 +35,7 @@ export interface ItemPriceHistoryRecord {
   lines: ReceiptLinePriceInput[];
 }
 
-/** One chronological step in the EMA & PPV calculation series. */
+/** One chronological step in the price variance calculation series. */
 export interface PriceSeriesPoint {
   receiptLineId: string;
   date: string;
@@ -50,11 +50,9 @@ export interface PriceSeriesPoint {
   lineTotal: number;
   /** Current_Unit_Price = lineTotal / (baseQuantity ?? quantity) */
   unitPrice: number;
-  /** EMA baseline BEFORE blending in this purchase (equals unitPrice on first purchase). */
-  previousEmaUnitPrice: number;
-  /** EMA baseline AFTER blending in this purchase: (unitPrice * alpha) + (previousEma * (1 - alpha)). */
-  emaUnitPrice: number;
-  /** ((unitPrice - previousEmaUnitPrice) / previousEmaUnitPrice) * 100. 0 on first purchase. */
+  /** Normalized unit price of the immediately preceding purchase, or null on the first purchase. */
+  previousUnitPrice: number | null;
+  /** ((unitPrice - previousUnitPrice) / previousUnitPrice) * 100. 0 on first purchase. */
   variancePercent: number;
   alertLevel: PriceAlertLevel;
 }
@@ -67,7 +65,6 @@ export interface SupplierPriceSummary {
   purchaseCount: number;
   lastPurchaseDate: string;
   latestUnitPrice: number;
-  emaUnitPrice: number;
   minUnitPrice: number;
   maxUnitPrice: number;
   normalizedUnit: string;
@@ -80,7 +77,6 @@ export interface SupplierSubstitutionRecommendation {
   recommendedSupplierId: string | null;
   recommendedSupplierName: string;
   recommendedLatestUnitPrice: number;
-  recommendedEmaUnitPrice: number;
   /** Estimated savings per unit vs. the current supplier's latest price. */
   savingsPerUnit: number;
   /** Estimated savings in % vs. the current supplier's latest price. */
@@ -99,11 +95,9 @@ export interface ItemPriceSummary {
   normalizedUnit: string;
   /** Latest normalized unit price. Null when no valid purchases exist. */
   latestUnitPrice: number | null;
-  /** EMA baseline prior to the latest purchase (used to judge the latest spike). */
-  previousEmaUnitPrice: number | null;
-  /** Current blended EMA baseline including the latest purchase. */
-  currentEmaUnitPrice: number | null;
-  /** Variance % of the latest purchase against previousEmaUnitPrice. */
+  /** Normalized unit price of the purchase immediately prior to the latest purchase. */
+  previousUnitPrice: number | null;
+  /** Variance % of the latest purchase against previousUnitPrice. */
   latestVariancePercent: number;
   alertLevel: PriceAlertLevel;
   cheapestAlternative: SupplierSubstitutionRecommendation | null;
@@ -111,7 +105,7 @@ export interface ItemPriceSummary {
 
 /** Full pricing detail for a single item (used in /barang/[id]). */
 export interface ItemPriceDetail extends ItemPriceSummary {
-  /** Chronological series of normalized prices, EMA baselines, and variances (oldest first). */
+  /** Chronological series of normalized prices and variances (oldest first). */
   series: PriceSeriesPoint[];
   /** Per-supplier breakdown sorted by latestUnitPrice ascending (cheapest first). */
   suppliers: SupplierPriceSummary[];

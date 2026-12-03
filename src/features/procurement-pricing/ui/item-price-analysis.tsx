@@ -113,7 +113,7 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
               <p className="mt-1 text-xs text-muted-foreground">
                 {detail.purchaseCount < 2
                   ? "Butuh minimal 2 pembelian"
-                  : "Dibanding harga biasanya"}
+                  : "Dibanding pembelian sebelumnya"}
               </p>
             </div>
           </dl>

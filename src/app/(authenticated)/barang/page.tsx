@@ -33,7 +33,7 @@ export default async function BarangPage() {
 
   const summaryCards = [
     ["Perlu perhatian", `${attentionCount} barang`, "Stok lambat atau tidak bergerak"],
-    ["Harga naik", `${priceUpCount} barang`, "Harga beli naik dari biasanya"],
+    ["Harga naik", `${priceUpCount} barang`, "Harga beli naik dari pembelian sebelumnya"],
     ["Perlu hitung", `${needsCount} barang`, "Belum ada stok terkonfirmasi"],
     ["Laku cepat", `${fastCount} barang`, "Barang paling cepat terjual"],
   ];

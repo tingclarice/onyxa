@@ -8,7 +8,7 @@ const ITEMS_SHOWN = 5;
 
 /**
  * Home-screen card (/beranda) showing items whose latest purchase price spiked
- * above the business's EMA threshold, plus supplier substitution hints.
+ * above the business's warning threshold, plus supplier substitution hints.
  */
 export function PriceFluctuationAlertCard({
   alerts,
@@ -25,10 +25,10 @@ export function PriceFluctuationAlertCard({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 id="price-alerts-title" className="text-lg font-semibold">
-            Fluktuasi Harga Supplier (PPV)
+            Fluktuasi Harga Supplier
           </h2>
           <p className="text-xs text-muted-foreground">
-            Membandingkan harga beli terakhir terhadap rata-rata bergerak (EMA · batas peringatan +{thresholdPercent}%)
+            Membandingkan harga beli terakhir terhadap pembelian sebelumnya (batas peringatan +{thresholdPercent}%)
           </p>
         </div>
         {enabled && alertItems.length > 0 && (
@@ -51,7 +51,7 @@ export function PriceFluctuationAlertCard({
       ) : alertItems.length === 0 ? (
         <p className="flex items-center gap-2 text-base text-green-800 dark:text-green-200">
           <CircleCheck aria-hidden="true" className="size-5" />
-          Semua harga bahan baku stabil di kisaran baseline EMA
+          Semua harga bahan baku stabil dibanding pembelian sebelumnya
         </p>
       ) : (
         <>
@@ -110,10 +110,10 @@ export function PriceFluctuationAlertCard({
                           {item.normalizedUnit.toLowerCase()}
                         </p>
                       )}
-                      {item.previousEmaUnitPrice !== null && (
+                      {item.previousUnitPrice !== null && (
                         <p className="text-xs">
-                          Baseline EMA:{" "}
-                          {formatRupiah(item.previousEmaUnitPrice)} ·{" "}
+                          Sebelumnya:{" "}
+                          {formatRupiah(item.previousUnitPrice)} ·{" "}
                           {item.latestSupplierName}
                         </p>
                       )}

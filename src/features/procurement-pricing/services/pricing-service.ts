@@ -14,11 +14,11 @@ import {
 
 /** Owner settings that configure price variance thresholds. */
 export interface PricingSettings {
-  /** From Pengaturan: % increase over EMA baseline that triggers a WARNING alert. */
+  /** From Pengaturan: % increase over previous purchase price that triggers a WARNING alert. */
   warningThresholdPercent: number;
 }
 
-/** Every item of the business with its EMA baseline and variance summary, highest spikes first. */
+/** Every item of the business with its latest price and variance summary, highest spikes first. */
 export async function getItemPriceSummaries(
   businessId: string,
   settings: PricingSettings,
@@ -43,7 +43,7 @@ export async function getPriceSpikeItems(
   );
 }
 
-/** Full pricing detail for a single item (EMA series, variance, and supplier comparison). */
+/** Full pricing detail for a single item (chronological price series, variance, and supplier comparison). */
 export async function getItemPriceDetail(
   businessId: string,
   itemId: string,
