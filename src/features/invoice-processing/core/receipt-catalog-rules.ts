@@ -13,6 +13,29 @@ export function findSupplierName(suppliers: ReceiptSupplier[], name: string) {
   return suppliers.find((supplier) => normalizeNameKey(supplier.name) === key);
 }
 
+export function findCategoryName(categories: string[], name: string): string | undefined {
+  const key = normalizeNameKey(name);
+  if (!key) return undefined;
+  return categories.find((category) => normalizeNameKey(category) === key);
+}
+
+export function collectItemCategories(
+  catalog: ReceiptCatalogItem[],
+  extraCategories: readonly (string | null | undefined)[] = [],
+): string[] {
+  const byKey = new Map<string, string>();
+  for (const raw of [
+    ...catalog.map((item) => item.category),
+    ...extraCategories,
+  ]) {
+    const trimmed = raw?.trim();
+    if (!trimmed) continue;
+    const key = normalizeNameKey(trimmed);
+    if (key && !byKey.has(key)) byKey.set(key, trimmed);
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b, "id-ID"));
+}
+
 export function findCatalogName(catalog: ReceiptCatalogItem[], name: string) {
   const key = normalizeNameKey(name);
   return (
@@ -74,8 +97,12 @@ export function matchExtractedItem(
     ...line,
     matched_item: matched ? matched.name : null,
   };
-  if (matched) reviewed.catalog_item_id = matched.id;
-  else if (suggested !== printed.raw_name) reviewed.proposed_name = suggested;
+  if (matched) {
+    reviewed.catalog_item_id = matched.id;
+    if (matched.category) reviewed.category = matched.category;
+  } else if (suggested !== printed.raw_name) {
+    reviewed.proposed_name = suggested;
+  }
 
   // One price on the receipt may cover a whole package. Keep its monetary total.
   if (

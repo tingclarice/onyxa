@@ -50,6 +50,7 @@ import {
   type ScanReceiptItem,
 } from "../types/scan";
 import { formatRupiah } from "@/lib/utils/format";
+import { collectItemCategories } from "../core/receipt-catalog-rules";
 
 const emptyReceipt: ScanReceipt = {
   supplier_name: "",
@@ -502,6 +503,10 @@ export function ReceiptReviewForm({
                   key={`${editingIndex ?? "add"}-${editorRevision}`}
                   item={draftItem}
                   catalog={catalog}
+                  existingCategories={collectItemCategories(
+                    catalog,
+                    items.map((entry) => entry.category),
+                  )}
                   onChange={handleDraftChange}
                   errors={draftErrors}
                 />

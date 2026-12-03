@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findCatalogName, findSupplierName, matchExtractedItem } from "./receipt-catalog-rules";
+import {
+  collectItemCategories,
+  findCatalogName,
+  findCategoryName,
+  findSupplierName,
+  matchExtractedItem,
+} from "./receipt-catalog-rules";
 import type { ExtractedReceiptItem, ReceiptCatalogItem, ReceiptSupplier } from "../types/scan";
 
 const generic: ReceiptCatalogItem = { id: "generic", name: "Minyak Goreng", baseUnit: "LITER", aliases: [] };
@@ -47,4 +53,16 @@ test("supplier names match case- and whitespace-insensitively", () => {
   assert.equal(findSupplierName(suppliers, "  TOKO   jaya abadi "), suppliers[0]);
   assert.equal(findSupplierName(suppliers, "Toko"), undefined);
   assert.equal(findSupplierName(suppliers, "   "), undefined);
+});
+
+test("collectItemCategories deduplicates case-insensitively and findCategoryName matches flexibly", () => {
+  const catalog: ReceiptCatalogItem[] = [
+    { id: "1", name: "Teh Botol", baseUnit: "PCS", category: " Minuman ", aliases: [] },
+    { id: "2", name: "Susu UHT", baseUnit: "LITER", category: "minuman", aliases: [] },
+    { id: "3", name: "Gula", baseUnit: "KG", category: null, aliases: [] },
+  ];
+  const categories = collectItemCategories(catalog, ["Bahan Baku", " ", "bahan baku"]);
+  assert.deepEqual(categories, ["Bahan Baku", "Minuman"]);
+  assert.equal(findCategoryName(categories, "  MINUMAN "), "Minuman");
+  assert.equal(findCategoryName(categories, "Snack"), undefined);
 });

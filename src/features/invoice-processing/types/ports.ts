@@ -36,7 +36,9 @@ export interface ReceiptSaveTransaction {
     name: string,
     nameKey: string,
     baseUnit: BaseUnit,
+    category?: string | null,
   ): Promise<CatalogItem>;
+  updateItemCategory?(itemId: string, category: string): Promise<void>;
   saveItemAliasIfFree(
     itemId: string,
     name: string,

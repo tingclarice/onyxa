@@ -5,7 +5,6 @@ import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { getActiveBusinessTransaction } from "@/features/invoice-processing/ui/queries";
 import { TransactionDetailControls } from "@/features/invoice-processing/ui/transaction-detail-controls";
-import { EXPENSE_CATEGORY_LABELS } from "@/features/invoice-processing/types/scan";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
@@ -94,9 +93,9 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
                   <th scope="row" className="px-3 py-2.5 font-medium">
                     <div className="flex flex-wrap items-center gap-2">
                       <span>{line.name}</span>
-                      {line.expenseCategory && (
+                      {line.category && (
                         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
-                          {EXPENSE_CATEGORY_LABELS[line.expenseCategory]}
+                          {line.category}
                         </span>
                       )}
                     </div>

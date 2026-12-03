@@ -84,6 +84,7 @@ test("manual mode renders and ReceiptItemsTable displays empty, populated, and e
           discount: 2000,
           confidence: 0.7,
           matched_item: null,
+          category: "Bahan Baku",
         },
       ],
       catalog: [],
@@ -96,6 +97,8 @@ test("manual mode renders and ReceiptItemsTable displays empty, populated, and e
     assert.ok(tableHtml.includes(heading), heading);
   }
   assert.match(tableHtml, /Gula Pasir/);
+  assert.match(tableHtml, /Bahan Baku/);
+  assert.doesNotMatch(tableHtml, /COGS|OPEX|CAPEX/);
   assert.match(tableHtml, /Sedang diedit/);
   assert.match(tableHtml, /Perlu dicek/);
   assert.match(tableHtml, /Edit Gula Pasir/);
@@ -107,9 +110,10 @@ test("the upload panel stays visible while drafts load and when they are empty o
   const original = drafts;
   context.after(() => { drafts = original; });
   function checkPanel(html: string) {
-    for (const text of ["Scan nota belanja", "Tambahkan foto nota", "Ambil foto", "Pilih dari galeri", "Catat manual"]) {
+    for (const text of ["Scan nota belanja", "Tambahkan foto nota", "Ambil foto", "Pilih dari galeri"]) {
       assert.ok(html.includes(text), text);
     }
+    assert.doesNotMatch(html, /Catat manual/);
     assert.doesNotMatch(html, /<ul aria-label="Foto nota"/);
   }
   drafts = new Promise(() => {});
@@ -147,4 +151,18 @@ test("SupplierPicker shows auto-create notice only when supplier does not exist"
   );
   assert.match(newHtml, /role="combobox"/);
   assert.match(newHtml, /Pemasok ini akan ditambahkan saat nota disimpan/);
+});
+
+test("CategoryPicker renders combobox with existing categories and current value", async () => {
+  const { CategoryPicker } = await import("./review/category-picker");
+  const html = renderToStaticMarkup(
+    createElement(CategoryPicker, {
+      value: "Minuman",
+      categories: ["Bahan Baku", "Minuman"],
+      onChange: () => {},
+    }),
+  );
+  assert.match(html, /role="combobox"/);
+  assert.match(html, /Kategori barang \(opsional\)/);
+  assert.match(html, /value="Minuman"/);
 });

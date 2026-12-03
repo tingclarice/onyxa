@@ -8,6 +8,7 @@ import {
   findItemByNameKey,
   findOrCreateSupplier,
   saveItemAliasIfFree,
+  updateItemCategory,
 } from "./receipt-repository";
 import type {
   ReceiptSaveRepository,
@@ -28,7 +29,9 @@ export function bindReceiptTransaction(businessId: string, db: DatabaseClient, r
     findOrCreateSupplier: (name, nameKey) => findOrCreateSupplier(businessId, name, nameKey, db),
     findActiveItemById: (id) => findActiveItemById(businessId, id, db),
     findItemByNameKey: (nameKey) => findItemByNameKey(businessId, nameKey, db),
-    createItem: (name, nameKey, baseUnit) => createItem(businessId, name, nameKey, baseUnit, db),
+    createItem: (name, nameKey, baseUnit, category) =>
+      createItem(businessId, name, nameKey, baseUnit, category ?? null, db),
+    updateItemCategory: (itemId, category) => updateItemCategory(businessId, itemId, category, db),
     saveItemAliasIfFree: (itemId, name, nameKey) => saveItemAliasIfFree(businessId, itemId, name, nameKey, db),
     createSavedReceipt: (receipt) => createSavedReceipt({ ...receipt, businessId, id: receiptId }, db),
   };

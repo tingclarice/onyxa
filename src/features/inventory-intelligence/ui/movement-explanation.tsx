@@ -82,7 +82,7 @@ export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
         />
         <Fact
           label="Stok cukup untuk"
-          value={speedflow.daysOnHand !== null ? formatDays(speedflow.daysOnHand) : "—"}
+          value={speedflow.daysOnHand !== null ? formatDays(speedflow.daysOnHand) : "-"}
         />
         {fsn.recommendedAction && (
           <Fact

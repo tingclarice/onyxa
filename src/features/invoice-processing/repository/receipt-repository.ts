@@ -28,7 +28,7 @@ export async function findOrCreateSupplier(
 }
 
 export async function findActiveItemById(businessId: string, id: string, db: DatabaseClient = getPrisma()): Promise<CatalogItem | null> {
-  return db.item.findFirst({ where: { businessId, id, archivedAt: null }, select: { id: true, name: true, baseUnit: true } });
+  return db.item.findFirst({ where: { businessId, id, archivedAt: null }, select: { id: true, name: true, baseUnit: true, category: true } });
 }
 
 /** Finds a catalog item by its own name or by one of its other names (aliases). */
@@ -39,7 +39,7 @@ export async function findItemByNameKey(
 ): Promise<CatalogItem | null> {
   const byName = await db.item.findUnique({
     where: { businessId_nameKey: { businessId, nameKey } },
-    select: { id: true, name: true, baseUnit: true, archivedAt: true },
+    select: { id: true, name: true, baseUnit: true, category: true, archivedAt: true },
   });
   if (byName) {
     if (byName.archivedAt !== null) {
@@ -48,13 +48,13 @@ export async function findItemByNameKey(
         data: { archivedAt: null },
       });
     }
-    return { id: byName.id, name: byName.name, baseUnit: byName.baseUnit };
+    return { id: byName.id, name: byName.name, baseUnit: byName.baseUnit, category: byName.category };
   }
 
   const byAlias = await db.itemAlias.findUnique({
     where: { businessId_nameKey: { businessId, nameKey } },
     select: {
-      item: { select: { id: true, name: true, baseUnit: true, archivedAt: true } },
+      item: { select: { id: true, name: true, baseUnit: true, category: true, archivedAt: true } },
     },
   });
   if (byAlias?.item) {
@@ -68,6 +68,7 @@ export async function findItemByNameKey(
       id: byAlias.item.id,
       name: byAlias.item.name,
       baseUnit: byAlias.item.baseUnit,
+      category: byAlias.item.category,
     };
   }
   return null;
@@ -78,13 +79,26 @@ export async function createItem(
   name: string,
   nameKey: string,
   baseUnit: BaseUnit,
+  category: string | null = null,
   db: DatabaseClient = getPrisma(),
 ): Promise<CatalogItem> {
   return db.item.upsert({
     where: { businessId_nameKey: { businessId, nameKey } },
-    create: { businessId, name, nameKey, baseUnit },
-    update: { archivedAt: null },
-    select: { id: true, name: true, baseUnit: true },
+    create: { businessId, name, nameKey, baseUnit, category },
+    update: { archivedAt: null, ...(category ? { category } : {}) },
+    select: { id: true, name: true, baseUnit: true, category: true },
+  });
+}
+
+export async function updateItemCategory(
+  businessId: string,
+  itemId: string,
+  category: string,
+  db: DatabaseClient = getPrisma(),
+): Promise<void> {
+  await db.item.updateMany({
+    where: { businessId, id: itemId },
+    data: { category },
   });
 }
 
@@ -176,7 +190,6 @@ export async function createSavedReceipt(
       lineTotal: line.lineTotal,
       discount: line.discount,
       confidence: line.confidence,
-      expenseCategory: line.expenseCategory ?? null,
       baseQuantity: line.baseQuantity,
       baseUnit: line.baseUnit,
     })),

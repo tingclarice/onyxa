@@ -36,6 +36,7 @@ export function CatalogItemPicker({ id, item, catalog, error, onChange }: {
       proposed_name: name,
       matched_item: match?.name ?? null,
       catalog_item_id: match?.id,
+      category: match ? (match.category ?? item.category ?? null) : item.category,
       unit: !printed && match && (item.unit === "pcs" || item.unit === selected?.baseUnit.toLowerCase())
         ? match.baseUnit.toLowerCase() : item.unit,
     });

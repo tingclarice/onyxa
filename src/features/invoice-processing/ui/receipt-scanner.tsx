@@ -7,7 +7,6 @@ import {
   Camera,
   CheckCircle2,
   LoaderCircle,
-  Plus,
   RefreshCw,
   ScanLine,
   Trash2,
@@ -222,7 +221,7 @@ export function ReceiptScanner({ drafts }: { drafts: Promise<ReceiptDraftSummary
           <h2 id="scan-upload-title" className="text-lg font-semibold">
             Tambahkan foto nota
           </h2>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Button
               type="button"
               onClick={handleOpenCamera}
@@ -240,16 +239,6 @@ export function ReceiptScanner({ drafts }: { drafts: Promise<ReceiptDraftSummary
             >
               <Upload aria-hidden="true" />
               Pilih dari galeri
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              className="w-full"
-            >
-              <Link href="/scan/review?mode=manual">
-                <Plus aria-hidden="true" />
-                Catat manual
-              </Link>
             </Button>
           </div>
           {picker.error && <p role="alert" className="text-sm text-destructive">{picker.error}</p>}

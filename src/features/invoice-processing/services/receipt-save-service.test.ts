@@ -12,6 +12,7 @@ interface FakeItem {
   name: string;
   nameKey: string;
   baseUnit: "KG" | "LITER" | "PCS";
+  category?: string | null;
 }
 
 let items: FakeItem[] = [];
@@ -52,18 +53,24 @@ function createRepository(): ReceiptSaveRepository {
                 id: item.id,
                 name: item.name,
                 baseUnit: item.baseUnit,
+                category: item.category ?? null,
               }
             : null;
         },
-        async createItem(name, nameKey, baseUnit) {
+        async createItem(name, nameKey, baseUnit, category) {
           const item = {
             id: `item-${items.length + 1}`,
             name,
             nameKey,
             baseUnit,
+            category: category ?? null,
           };
           items.push(item);
-          return { id: item.id, name, baseUnit };
+          return { id: item.id, name, baseUnit, category: item.category };
+        },
+        async updateItemCategory(itemId, category) {
+          const item = items.find((entry) => entry.id === itemId);
+          if (item) item.category = category;
         },
         async saveItemAliasIfFree(itemId, name, nameKey) {
           assert.ok(name.trim());
@@ -105,6 +112,7 @@ function line(
   unit: string,
   matched: string | null = null,
   currentStockBefore?: number | null,
+  category?: string | null,
 ) {
   return {
     raw_name: rawName,
@@ -117,6 +125,7 @@ function line(
     ...(currentStockBefore !== undefined
       ? { current_stock_before: currentStockBefore }
       : {}),
+    ...(category !== undefined ? { category } : {}),
   };
 }
 
@@ -326,4 +335,28 @@ test("saves tax, shipping fee, service fee, receipt number, notes, and paid stat
   assert.equal(savedReceipts[0].notes, "Bayar tunai di toko");
   assert.deepEqual(savedReceipts[0].paidAt, now);
   assert.equal(savedReceipts[0].total, 7998);
+});
+
+test("saves new item category, updates existing item when category is provided, and preserves category when omitted", async () => {
+  items.push(
+    { id: "existing-with-cat", name: "Gula Pasir", nameKey: "gula pasir", baseUnit: "KG", category: "Bahan Baku" },
+    { id: "existing-no-cat", name: "Beras", nameKey: "beras", baseUnit: "KG", category: null },
+  );
+
+  await saveReviewedReceipt(
+    saver,
+    receiptWith([
+      line("Teh Botol", 10, "pcs", null, null, "Minuman"),
+      line("Gula Pasir", 5, "kg", "Gula Pasir", null, null),
+      line("Beras", 10, "kg", "Beras", null, "Sembako"),
+    ]),
+    dependencies,
+  );
+
+  const created = items.find((entry) => entry.name === "Teh Botol");
+  const preserved = items.find((entry) => entry.id === "existing-with-cat");
+  const updated = items.find((entry) => entry.id === "existing-no-cat");
+  assert.equal(created?.category, "Minuman");
+  assert.equal(preserved?.category, "Bahan Baku");
+  assert.equal(updated?.category, "Sembako");
 });

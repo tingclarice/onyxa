@@ -119,7 +119,6 @@ export async function saveReceiptInTransaction(
       baseQuantity,
       baseUnit: baseQuantity === null ? null : item.baseUnit,
       currentStockBefore,
-      expenseCategory: line.expense_category ?? null,
     });
   }
 
@@ -166,6 +165,7 @@ async function findOrCreateItemForLine(
 ): Promise<CatalogItem> {
   const itemName = chooseItemName(line);
   const itemKey = normalizeNameKey(itemName);
+  const category = line.category?.trim() || null;
 
   let item = line.catalog_item_id
     ? await transaction.findActiveItemById(line.catalog_item_id)
@@ -175,7 +175,9 @@ async function findOrCreateItemForLine(
   }
   if (!item) {
     const { baseUnit } = convertToBaseUnit(line.qty, line.unit);
-    item = await transaction.createItem(itemName, itemKey, baseUnit);
+    item = await transaction.createItem(itemName, itemKey, baseUnit, category);
+  } else if (category && category !== (item.category ?? null) && transaction.updateItemCategory) {
+    await transaction.updateItemCategory(item.id, category);
   }
 
   if (shouldSaveAlias(line.raw_name, item.name)) {

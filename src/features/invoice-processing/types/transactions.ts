@@ -68,6 +68,6 @@ export interface TransactionDetail {
     unitPrice: number;
     discount: number;
     lineTotal: number;
-    expenseCategory?: "COGS" | "OPEX" | "CAPEX" | null;
+    category?: string | null;
   }[];
 }

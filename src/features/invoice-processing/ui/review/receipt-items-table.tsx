@@ -10,10 +10,9 @@ import {
   getLineDiscountError,
   isLowConfidence,
 } from "../../core/receipt-review-rules";
-import {
-  EXPENSE_CATEGORY_LABELS,
-  type ReceiptCatalogItem,
-  type ScanReceiptItem,
+import type {
+  ReceiptCatalogItem,
+  ScanReceiptItem,
 } from "../../types/scan";
 
 export type ReceiptTableItemError = {
@@ -67,6 +66,7 @@ function getRowMessages(
 
   return {
     displayName,
+    displayCategory: item.category?.trim() || selected?.category || null,
     catalogWarning,
     discountError,
     errorMessages,
@@ -124,7 +124,7 @@ export function ReceiptItemsTable({
         <tbody className="divide-y divide-border/70">
           {items.map((item, index) => {
             const isEditing = editingIndex === index;
-            const { displayName, catalogWarning, discountError, errorMessages } =
+            const { displayName, displayCategory, catalogWarning, discountError, errorMessages } =
               getRowMessages(item, catalog, itemErrors?.[index]);
             const needsCheck = isLowConfidence(item.confidence);
             const hasRowError = errorMessages.length > 0;
@@ -148,9 +148,9 @@ export function ReceiptItemsTable({
                       <span className="font-medium text-foreground">
                         {displayName || "—"}
                       </span>
-                      {item.expense_category && (
+                      {displayCategory && (
                         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                          {EXPENSE_CATEGORY_LABELS[item.expense_category]}
+                          {displayCategory}
                         </span>
                       )}
                       {isEditing && (

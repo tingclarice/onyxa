@@ -6,6 +6,7 @@ import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { cn } from "@/lib/utils";
 import { AmountOrPercentInput } from "./amount-or-percent-input";
 import { CatalogItemPicker } from "./catalog-item-picker";
+import { CategoryPicker } from "./category-picker";
 import { CurrencyInput } from "./currency-input";
 import {
   calculateNetLineTotal,
@@ -13,17 +14,15 @@ import {
 } from "../../core/receipt-review-rules";
 import { convertToBaseUnit } from "../../core/receipt-line-rules";
 import { formatRupiah } from "@/lib/utils/format";
-import {
-  EXPENSE_CATEGORIES,
-  EXPENSE_CATEGORY_LABELS,
-  type ExpenseCategory,
-  type ReceiptCatalogItem,
-  type ScanReceiptItem,
+import type {
+  ReceiptCatalogItem,
+  ScanReceiptItem,
 } from "../../types/scan";
 
 type ReceiptItemRowProps = {
   item: ScanReceiptItem;
   catalog: ReceiptCatalogItem[];
+  existingCategories?: string[];
   onChange: (item: ScanReceiptItem) => void;
   errors?: ReceiptItemFieldErrors;
   className?: string;
@@ -32,6 +31,7 @@ type ReceiptItemRowProps = {
 function ReceiptItemRow({
   item,
   catalog,
+  existingCategories = [],
   onChange,
   errors,
   className,
@@ -132,31 +132,12 @@ function ReceiptItemRow({
 
       {/* Row 3: Kategori + Sisa stok + Subtotal */}
       <div className="grid min-w-0 items-end gap-2.5 sm:grid-cols-3">
-        <div className="min-w-0 space-y-1.5">
-          <label
-            htmlFor={`${rowId}-expense-category`}
-            className="flex min-h-5 items-center text-xs font-medium text-muted-foreground"
-          >
-            Kategori (opsional)
-          </label>
-          <select
-            id={`${rowId}-expense-category`}
-            value={item.expense_category ?? ""}
-            onChange={(event) => {
-              const raw = event.currentTarget.value;
-              const matched = EXPENSE_CATEGORIES.find((cat) => cat === raw) ?? null;
-              onChange({ ...item, expense_category: matched as ExpenseCategory | null });
-            }}
-            className="h-12 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <option value="">Belum dikategorikan</option>
-            {EXPENSE_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {EXPENSE_CATEGORY_LABELS[category]}
-              </option>
-            ))}
-          </select>
-        </div>
+        <CategoryPicker
+          id={`${rowId}-category`}
+          value={item.category ?? matchedCatalogItem?.category ?? ""}
+          categories={existingCategories}
+          onChange={(category) => onChange({ ...item, category })}
+        />
 
         <div className="min-w-0 space-y-1.5">
           <label
