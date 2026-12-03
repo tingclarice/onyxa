@@ -1,10 +1,9 @@
 "use client";
 
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
+  Line,
+  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -34,6 +33,13 @@ interface MovingSpeedChartProps {
 interface ChartDatum extends SpeedflowChartPoint {
   label: string;
   fullLabel: string;
+}
+
+interface SpeedDotProps {
+  cx?: number;
+  cy?: number;
+  payload?: ChartDatum;
+  index?: number;
 }
 
 const LEVEL_COLORS: Record<SpeedflowPointLevel, string> = {
@@ -133,6 +139,28 @@ function SpeedChartTooltip({
   );
 }
 
+function renderSpeedDot(radius: number) {
+  return function SpeedDot({ cx, cy, payload, index }: SpeedDotProps) {
+    if (typeof cx !== "number" || typeof cy !== "number" || !payload) {
+      return <g key={`empty-${index ?? 0}`} />;
+    }
+    return (
+      <circle
+        key={payload.key}
+        cx={cx}
+        cy={cy}
+        r={radius}
+        fill={LEVEL_COLORS[payload.level]}
+        stroke="var(--background)"
+        strokeWidth={2}
+      />
+    );
+  };
+}
+
+const renderDefaultDot = renderSpeedDot(4.5);
+const renderActiveDot = renderSpeedDot(6.5);
+
 export function MovingSpeedChart({
   segments,
   baseUnit,
@@ -191,9 +219,9 @@ export function MovingSpeedChart({
         aria-label="Grafik kecepatan jual barang"
       >
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart
+          <LineChart
             data={chartData}
-            margin={{ left: 0, right: 8, top: 12, bottom: 0 }}
+            margin={{ left: 0, right: 16, top: 12, bottom: 0 }}
           >
             <CartesianGrid
               vertical={false}
@@ -222,15 +250,18 @@ export function MovingSpeedChart({
               />
             )}
             <Tooltip
-              cursor={{ fill: "var(--muted)", opacity: 0.35 }}
+              cursor={{ stroke: "var(--border)", strokeDasharray: "3 3" }}
               content={<SpeedChartTooltip baseUnit={baseUnit} period={period} />}
             />
-            <Bar dataKey="rate" maxBarSize={36} radius={[4, 4, 0, 0]}>
-              {chartData.map((point) => (
-                <Cell key={point.key} fill={LEVEL_COLORS[point.level]} />
-              ))}
-            </Bar>
-          </BarChart>
+            <Line
+              type="monotone"
+              dataKey="rate"
+              stroke="var(--primary)"
+              strokeWidth={2.5}
+              dot={renderDefaultDot}
+              activeDot={renderActiveDot}
+            />
+          </LineChart>
         </ResponsiveContainer>
       </div>
     </div>
