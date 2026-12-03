@@ -11,6 +11,14 @@ export const SUPPORTED_RECEIPT_IMAGE_TYPES = [
 export type ReceiptImageMimeType =
   (typeof SUPPORTED_RECEIPT_IMAGE_TYPES)[number];
 
+export const EXPENSE_CATEGORIES = ["COGS", "OPEX", "CAPEX"] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  COGS: "Bahan baku / HPP (COGS)",
+  OPEX: "Operasional (OPEX)",
+  CAPEX: "Aset / Peralatan (CAPEX)",
+};
+
 const nonNegativeMoney = (label: string) =>
   z.number().nonnegative(`${label} tidak boleh negatif.`)
     .multipleOf(0.01, "Gunakan maksimal dua angka desimal.").optional();
@@ -46,6 +54,7 @@ export const ScanReceiptItemSchema = z.object({
     .nonnegative({ error: "Sisa stok tidak boleh kurang dari 0." })
     .nullable()
     .optional(),
+  expense_category: z.enum(EXPENSE_CATEGORIES).nullable().optional(),
 });
 
 export const ScanReceiptSchema = z.object({
@@ -210,6 +219,7 @@ export interface ReceiptLineToSave {
   baseUnit: BaseUnit | null;
   /** Physical shelf count observed immediately before adding this restock (in baseUnit). null = skipped. */
   currentStockBefore?: number | null;
+  expenseCategory?: ExpenseCategory | null;
 }
 
 export interface ReceiptCatalogItem extends CatalogItem {

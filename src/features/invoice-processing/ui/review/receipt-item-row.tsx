@@ -12,7 +12,13 @@ import {
   type ReceiptItemFieldErrors,
 } from "../../core/receipt-review-rules";
 import { formatRupiah } from "@/lib/utils/format";
-import type { ReceiptCatalogItem, ScanReceiptItem } from "../../types/scan";
+import {
+  EXPENSE_CATEGORIES,
+  EXPENSE_CATEGORY_LABELS,
+  type ExpenseCategory,
+  type ReceiptCatalogItem,
+  type ScanReceiptItem,
+} from "../../types/scan";
 
 type ReceiptItemRowProps = {
   item: ScanReceiptItem;
@@ -129,48 +135,76 @@ function ReceiptItemRow({
         </div>
       </div>
 
-      <div className="min-w-0 space-y-1.5">
-        <label
-          htmlFor={`${rowId}-stock-before`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground"
-        >
-          <span>Sisa stok sebelum restock (opsional, {stockUnitHint})</span>
-          <InfoTooltip
-            label="Sisa stok sebelum restock"
-            text="Opsional. Isi jumlah stok fisik di rak tepat sebelum barang baru ini ditambahkan (isi 0 jika rak kosong). Kosongkan jika tidak sempat menghitung."
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
+          <label
+            htmlFor={`${rowId}-expense-category`}
+            className="block text-sm font-medium text-muted-foreground"
+          >
+            Kategori pengeluaran (opsional)
+          </label>
+          <select
+            id={`${rowId}-expense-category`}
+            value={item.expense_category ?? ""}
+            onChange={(event) => {
+              const raw = event.currentTarget.value;
+              const matched = EXPENSE_CATEGORIES.find((cat) => cat === raw) ?? null;
+              onChange({ ...item, expense_category: matched as ExpenseCategory | null });
+            }}
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <option value="">Belum dikategorikan</option>
+            {EXPENSE_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {EXPENSE_CATEGORY_LABELS[category]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="min-w-0 space-y-1.5">
+          <label
+            htmlFor={`${rowId}-stock-before`}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground"
+          >
+            <span>Sisa stok sebelum restock (opsional, {stockUnitHint})</span>
+            <InfoTooltip
+              label="Sisa stok sebelum restock"
+              text="Opsional. Isi jumlah stok fisik di rak tepat sebelum barang baru ini ditambahkan (isi 0 jika rak kosong). Kosongkan jika tidak sempat menghitung."
+            />
+          </label>
+          <Input
+            id={`${rowId}-stock-before`}
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            placeholder="Kosongkan jika tidak dihitung · isi 0 jika rak kosong"
+            aria-invalid={Boolean(errors?.current_stock_before) || undefined}
+            value={
+              item.current_stock_before === null ||
+                item.current_stock_before === undefined
+                ? ""
+                : item.current_stock_before
+            }
+            onChange={(event) => {
+              const raw = event.currentTarget.value.trim();
+              if (raw === "") {
+                onChange({ ...item, current_stock_before: null });
+                return;
+              }
+              const parsed = Number(raw);
+              if (Number.isFinite(parsed) && parsed >= 0) {
+                onChange({ ...item, current_stock_before: parsed });
+              }
+            }}
           />
-        </label>
-        <Input
-          id={`${rowId}-stock-before`}
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          placeholder="Kosongkan jika tidak dihitung · isi 0 jika rak kosong"
-          aria-invalid={Boolean(errors?.current_stock_before) || undefined}
-          value={
-            item.current_stock_before === null ||
-              item.current_stock_before === undefined
-              ? ""
-              : item.current_stock_before
-          }
-          onChange={(event) => {
-            const raw = event.currentTarget.value.trim();
-            if (raw === "") {
-              onChange({ ...item, current_stock_before: null });
-              return;
-            }
-            const parsed = Number(raw);
-            if (Number.isFinite(parsed) && parsed >= 0) {
-              onChange({ ...item, current_stock_before: parsed });
-            }
-          }}
-        />
-        {errors?.current_stock_before && (
-          <p className="text-sm font-medium text-destructive">
-            {errors.current_stock_before}
-          </p>
-        )}
+          {errors?.current_stock_before && (
+            <p className="text-sm font-medium text-destructive">
+              {errors.current_stock_before}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

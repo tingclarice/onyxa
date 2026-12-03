@@ -176,6 +176,7 @@ export async function createSavedReceipt(
       lineTotal: line.lineTotal,
       discount: line.discount,
       confidence: line.confidence,
+      expenseCategory: line.expenseCategory ?? null,
       baseQuantity: line.baseQuantity,
       baseUnit: line.baseUnit,
     })),

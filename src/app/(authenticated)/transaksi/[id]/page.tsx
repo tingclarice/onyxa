@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { getActiveBusinessTransaction } from "@/features/invoice-processing/ui/queries";
+import { EXPENSE_CATEGORY_LABELS } from "@/features/invoice-processing/types/scan";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const instant = false;
@@ -46,7 +47,14 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
                 <tr key={line.position} className="divide-x divide-border/40 even:bg-muted/25 hover:bg-muted/50">
                   <td className="w-10 px-2 py-2.5 text-center text-xs text-muted-foreground tabular-nums">{index + 1}</td>
                   <th scope="row" className="px-3 py-2.5 font-medium">
-                    {line.name}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>{line.name}</span>
+                      {line.expenseCategory && (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
+                          {EXPENSE_CATEGORY_LABELS[line.expenseCategory]}
+                        </span>
+                      )}
+                    </div>
                     {line.printedName && line.printedName !== line.name && (
                       <div className="mt-0.5 text-xs font-normal text-muted-foreground">Di nota: {line.printedName}</div>
                     )}

@@ -10,7 +10,11 @@ import {
   getLineDiscountError,
   isLowConfidence,
 } from "../../core/receipt-review-rules";
-import type { ReceiptCatalogItem, ScanReceiptItem } from "../../types/scan";
+import {
+  EXPENSE_CATEGORY_LABELS,
+  type ReceiptCatalogItem,
+  type ScanReceiptItem,
+} from "../../types/scan";
 
 export type ReceiptTableItemError = {
   raw_name?: { message?: string };
@@ -144,6 +148,11 @@ export function ReceiptItemsTable({
                       <span className="font-medium text-foreground">
                         {displayName || "—"}
                       </span>
+                      {item.expense_category && (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          {EXPENSE_CATEGORY_LABELS[item.expense_category]}
+                        </span>
+                      )}
                       {isEditing && (
                         <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">
                           Sedang diedit

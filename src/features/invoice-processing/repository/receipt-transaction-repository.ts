@@ -59,7 +59,7 @@ export async function findTransactionForBusiness(
       take: BATCH_SIZE,
       select: {
         position: true, rawName: true, item: { select: { name: true } }, quantity: true, unit: true,
-        unitPrice: true, discount: true, lineTotal: true,
+        unitPrice: true, discount: true, lineTotal: true, expenseCategory: true,
       },
     });
     for (const line of batch) {
@@ -72,6 +72,7 @@ export async function findTransactionForBusiness(
         unitPrice: line.unitPrice.toNumber(),
         discount: Number(line.discount),
         lineTotal: line.lineTotal.toNumber(),
+        expenseCategory: line.expenseCategory ?? null,
       });
     }
     if (batch.length < BATCH_SIZE) break;

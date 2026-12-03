@@ -119,6 +119,7 @@ export async function saveReceiptInTransaction(
       baseQuantity,
       baseUnit: baseQuantity === null ? null : item.baseUnit,
       currentStockBefore,
+      expenseCategory: line.expense_category ?? null,
     });
   }
 
