@@ -21,7 +21,7 @@ export async function findOrCreateSupplier(
   const supplier = await db.supplier.upsert({
     where: { businessId_nameKey: { businessId, nameKey } },
     create: { businessId, name, nameKey },
-    update: {},
+    update: { archivedAt: null },
     select: { id: true },
   });
   return supplier.id;

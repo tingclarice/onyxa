@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findCatalogName, matchExtractedItem } from "./receipt-catalog-rules";
-import type { ExtractedReceiptItem, ReceiptCatalogItem } from "../types/scan";
+import { findCatalogName, findSupplierName, matchExtractedItem } from "./receipt-catalog-rules";
+import type { ExtractedReceiptItem, ReceiptCatalogItem, ReceiptSupplier } from "../types/scan";
 
 const generic: ReceiptCatalogItem = { id: "generic", name: "Minyak Goreng", baseUnit: "LITER", aliases: [] };
 const sunco = { ...generic, id: "sunco", name: "Minyak Goreng Sunco" };
@@ -40,4 +40,11 @@ test("manual exact names and previously confirmed aliases resolve to the same ca
   assert.equal(findCatalogName(catalog, "  MINYAK   goreng "), catalog[0]);
   assert.equal(findCatalogName(catalog, "m grg"), catalog[0]);
   assert.equal(findCatalogName(catalog, "Mi"), undefined);
+});
+
+test("supplier names match case- and whitespace-insensitively", () => {
+  const suppliers: ReceiptSupplier[] = [{ id: "sup-1", name: "Toko Jaya Abadi" }];
+  assert.equal(findSupplierName(suppliers, "  TOKO   jaya abadi "), suppliers[0]);
+  assert.equal(findSupplierName(suppliers, "Toko"), undefined);
+  assert.equal(findSupplierName(suppliers, "   "), undefined);
 });

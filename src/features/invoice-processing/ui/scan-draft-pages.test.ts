@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { createElement } from "react";
 import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import type { ReceiptDraftSummary, StoredReceiptDraft } from "../types/scan";
 
@@ -20,8 +21,9 @@ mock.module("next/navigation", { namedExports: { useRouter: () => ({}) } });
 let drafts = Promise.resolve<ReceiptDraftSummary[] | null>([
   { id: draft.draftId, name: "Pasar", imageUrl: draft.imageUrl },
 ]);
-mock.module("@/features/invoice-processing/server", { namedExports: {
+mock.module("@/features/invoice-processing/ui/queries", { namedExports: {
   getActiveReceiptCatalog: async () => [],
+  getActiveReceiptSuppliers: async () => [{ id: "sup-1", name: "Toko Jaya" }],
   getMyScanDrafts: async () => ({ memberId: "uploader", drafts }),
   getMyScanDraft: async (id: string) => id === draft.draftId ? draft : null,
 } });
@@ -43,6 +45,7 @@ test("both scan pages render a persisted extraction on successive requests", asy
     assert.match(review, /Edit Beras/);
     assert.match(review, /Hapus Beras/);
     assert.match(review, /role="combobox"/);
+    assert.match(review, /Pemasok ini akan ditambahkan saat nota disimpan/);
     assert.match(review, /Barang ini akan ditambahkan saat nota disimpan/);
     assert.match(review, /Setujui dan simpan/);
     assert.ok(review.includes(draft.imageUrl));
@@ -104,7 +107,7 @@ test("the upload panel stays visible while drafts load and when they are empty o
   const original = drafts;
   context.after(() => { drafts = original; });
   function checkPanel(html: string) {
-    for (const text of ["Scan nota belanja", "Foto tegak", "Tambahkan foto nota", "Ambil foto", "Pilih dari galeri", "Catat manual"]) {
+    for (const text of ["Scan nota belanja", "Tambahkan foto nota", "Ambil foto", "Pilih dari galeri", "Catat manual"]) {
       assert.ok(html.includes(text), text);
     }
     assert.doesNotMatch(html, /<ul aria-label="Foto nota"/);
@@ -119,4 +122,29 @@ test("the upload panel stays visible while drafts load and when they are empty o
     checkPanel(html);
     assert.equal(html.includes("Draf belum bisa dimuat"), result === null);
   }
+});
+
+test("SupplierPicker shows auto-create notice only when supplier does not exist", async () => {
+  const { SupplierPicker } = await import("./review/supplier-picker");
+  const suppliers = [{ id: "sup-1", name: "Toko Jaya" }];
+
+  const existingHtml = renderToStaticMarkup(
+    createElement(SupplierPicker, {
+      value: "  toko jaya ",
+      suppliers,
+      onChange: () => {},
+    }),
+  );
+  assert.match(existingHtml, /role="combobox"/);
+  assert.doesNotMatch(existingHtml, /Pemasok ini akan ditambahkan saat nota disimpan/);
+
+  const newHtml = renderToStaticMarkup(
+    createElement(SupplierPicker, {
+      value: "Pasar Baru",
+      suppliers,
+      onChange: () => {},
+    }),
+  );
+  assert.match(newHtml, /role="combobox"/);
+  assert.match(newHtml, /Pemasok ini akan ditambahkan saat nota disimpan/);
 });

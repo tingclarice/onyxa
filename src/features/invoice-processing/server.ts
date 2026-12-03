@@ -1,3 +1,3 @@
 import "server-only";
 
-export { getActiveReceiptCatalog, getActiveBusinessTransaction, getActiveBusinessTransactions, getMyScanDraft, getMyScanDrafts } from "./ui/queries";
+export { getActiveReceiptCatalog, getActiveReceiptSuppliers, getActiveBusinessTransaction, getActiveBusinessTransactions, getMyScanDraft, getMyScanDrafts } from "./ui/queries";

@@ -17,6 +17,7 @@ import { ConfidenceField } from "./review/confidence-field";
 import { CurrencyInput } from "./review/currency-input";
 import { ReceiptItemRow } from "./review/receipt-item-row";
 import { ReceiptItemsTable } from "./review/receipt-items-table";
+import { SupplierPicker } from "./review/supplier-picker";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { ImageUploadButton } from "@/components/ui/image-upload-button";
@@ -40,6 +41,7 @@ import {
   ScanReceiptError,
   ScanReceiptSchema,
   type ReceiptCatalogItem,
+  type ReceiptSupplier,
   type StoredReceiptDraft,
   type ScanReceipt,
   type ScanReceiptItem,
@@ -59,7 +61,17 @@ const emptyReceipt: ScanReceipt = {
  * manual mode), provides one persistent Add/Edit item form, and displays
  * added items in a table with live checks from core rules.
  */
-export function ReceiptReviewForm({ manual, draft, catalog }: { manual: boolean; draft: StoredReceiptDraft | null; catalog: ReceiptCatalogItem[] }) {
+export function ReceiptReviewForm({
+  manual,
+  draft,
+  catalog,
+  suppliers = [],
+}: {
+  manual: boolean;
+  draft: StoredReceiptDraft | null;
+  catalog: ReceiptCatalogItem[];
+  suppliers?: ReceiptSupplier[];
+}) {
   const router = useRouter();
   const didLoad = useRef(false);
   const editorRef = useRef<HTMLDivElement>(null);
@@ -357,11 +369,17 @@ export function ReceiptReviewForm({ manual, draft, catalog }: { manual: boolean;
               <h2 id="receipt-info-title" className="text-lg font-semibold">
                 Info nota
               </h2>
-              <ConfidenceField
-                label="Nama pemasok"
+              <SupplierPicker
+                value={receipt.supplier_name ?? ""}
+                suppliers={suppliers}
                 confidence={receipt.overall_confidence}
                 error={errors.supplier_name?.message}
-                {...register("supplier_name")}
+                onChange={(name) =>
+                  setValue("supplier_name", name, {
+                    shouldDirty: true,
+                    shouldValidate: Boolean(errors.supplier_name),
+                  })
+                }
               />
               <ConfidenceField
                 type="date"

@@ -1,10 +1,17 @@
 import type {
   ExtractedReceiptItem,
   ReceiptCatalogItem,
+  ReceiptSupplier,
   ScanReceiptItem,
 } from "../types/scan";
 import { convertToBaseUnit, normalizeNameKey } from "./receipt-line-rules";
 import { buildReviewItem, deriveUnitPrice } from "./receipt-review-rules";
+
+export function findSupplierName(suppliers: ReceiptSupplier[], name: string) {
+  const key = normalizeNameKey(name);
+  if (!key) return undefined;
+  return suppliers.find((supplier) => normalizeNameKey(supplier.name) === key);
+}
 
 export function findCatalogName(catalog: ReceiptCatalogItem[], name: string) {
   const key = normalizeNameKey(name);

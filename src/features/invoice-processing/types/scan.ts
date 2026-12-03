@@ -200,6 +200,11 @@ export interface ReceiptLineToSave {
   currentStockBefore?: number | null;
 }
 
+export interface ReceiptSupplier {
+  id: string;
+  name: string;
+}
+
 export interface ReceiptCatalogItem extends CatalogItem {
   aliases: string[];
 }
