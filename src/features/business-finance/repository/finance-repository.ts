@@ -1,7 +1,13 @@
 import "server-only";
 import { getPostgres } from "@/lib/prisma";
 import type { DatabaseClient } from "@/lib/database-transaction";
-import type { HistoryEntry, Purchase, SettlementInput } from "../types/finance";
+import type {
+  HistoryEntry,
+  Purchase,
+  ReportPurchaseDetail,
+  ReportSettlementDetail,
+  SettlementInput,
+} from "../types/finance";
 
 export async function findFinanceMembership(
   businessId: string,
@@ -12,6 +18,29 @@ export async function findFinanceMembership(
     where: { businessId, userId, removedAt: null },
     select: { id: true, role: true },
   });
+}
+
+export async function findFinanceReportContext(
+  businessId: string,
+  userId: string,
+  db: DatabaseClient = getPostgres(),
+) {
+  const member = await db.businessMember.findFirst({
+    where: { businessId, userId, removedAt: null },
+    select: {
+      id: true,
+      role: true,
+      business: { select: { name: true } },
+      user: { select: { name: true } },
+    },
+  });
+  if (!member) return null;
+  return {
+    id: member.id,
+    role: member.role,
+    businessName: member.business.name,
+    userName: member.user.name,
+  };
 }
 
 export async function recordSettlement(
@@ -131,5 +160,76 @@ export async function listPeriodPurchases(
         .toLowerCase(),
       amount: Number(line.lineTotal),
     })),
+  }));
+}
+
+export async function listPeriodSettlementDetails(
+  businessId: string,
+  first: string,
+  last: string,
+  db: DatabaseClient = getPostgres(),
+): Promise<ReportSettlementDetail[]> {
+  const rows = await db.incomeSettlement.findMany({
+    where: { businessId, date: { gte: new Date(first), lte: new Date(last) } },
+    orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+    select: {
+      date: true,
+      cash: true,
+      qris: true,
+      member: { select: { user: { select: { name: true } } } },
+    },
+  });
+  return rows.map((row) => ({
+    date: row.date.toISOString().slice(0, 10),
+    cash: Number(row.cash),
+    qris: Number(row.qris),
+    member: row.member.user.name,
+  }));
+}
+
+export async function listPeriodPurchaseDetails(
+  businessId: string,
+  first: string,
+  last: string,
+  db: DatabaseClient = getPostgres(),
+): Promise<ReportPurchaseDetail[]> {
+  const rows = await db.receipt.findMany({
+    where: {
+      businessId,
+      status: "SAVED",
+      receiptDate: { gte: new Date(first), lte: new Date(last) },
+    },
+    orderBy: [{ receiptDate: "asc" }, { createdAt: "asc" }],
+    select: {
+      receiptDate: true,
+      supplierName: true,
+      total: true,
+      lines: {
+        orderBy: { position: "asc" },
+        select: {
+          rawName: true,
+          quantity: true,
+          unit: true,
+          baseQuantity: true,
+          baseUnit: true,
+          item: { select: { name: true } },
+        },
+      },
+    },
+  });
+  return rows.map((row) => ({
+    date: row.receiptDate.toISOString().slice(0, 10),
+    supplierName: row.supplierName,
+    total: Number(row.total),
+    itemsSummary: row.lines
+      .map((line) => {
+        const name = line.item?.name ?? line.rawName;
+        const qty = Number(line.baseQuantity ?? line.quantity);
+        const unit = (line.baseQuantity !== null && line.baseUnit ? line.baseUnit : line.unit)
+          .trim()
+          .toLowerCase();
+        return `${name} (${qty} ${unit})`;
+      })
+      .join("; "),
   }));
 }
