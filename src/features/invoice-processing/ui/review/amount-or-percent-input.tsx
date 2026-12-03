@@ -49,9 +49,9 @@ export function AmountOrPercentInput({
   }
 
   return (
-    <div className="min-w-0 space-y-2">
+    <div className="min-w-0 space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={inputId} className="block text-base font-medium">
+        <label htmlFor={inputId} className="block text-sm font-medium">
           {label}
         </label>
         <div
