@@ -1,19 +1,24 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { getPostgres, getPrisma } from "@/lib/prisma";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { findTransactionForBusiness } from "@/features/invoice-processing/repository/receipt-transaction-repository";
 import { Prisma } from "@/generated/prisma/client";
 
+type GlobalPrisma = { onyxaPrismaV3?: PrismaClient };
+
 afterEach(async () => {
-  await globalThis.onyxaPrismaV3?.$disconnect?.();
-  globalThis.onyxaPrismaV3 = undefined;
+  const globalStore = globalThis as unknown as GlobalPrisma;
+  await globalStore.onyxaPrismaV3?.$disconnect?.();
+  globalStore.onyxaPrismaV3 = undefined;
   delete process.env.SUPABASE_URL;
 });
 
 test("database configuration is checked only when the client is requested", () => {
   delete process.env.SUPABASE_URL;
   assert.throws(getPrisma, /Set SUPABASE_URL/);
-  assert.equal(globalThis.onyxaPrismaV3, undefined);
+  const globalStore = globalThis as unknown as GlobalPrisma;
+  assert.equal(globalStore.onyxaPrismaV3, undefined);
 });
 
 test("client construction is lazy and reuses the process connection pool", () => {
