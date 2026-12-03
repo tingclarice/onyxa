@@ -617,7 +617,10 @@ export function ReceiptTransactions({ receipts }: { receipts: ReceiptTransaction
                             Sudah dibayar
                           </Badge>
                         ) : isReceiptOverdue(transaction, today) ? (
-                          <Badge variant="destructive">
+                          <Badge
+                            variant="outline"
+                            className="border-destructive/40 bg-destructive/10 text-destructive"
+                          >
                             <Clock aria-hidden="true" />
                             Terlambat
                           </Badge>

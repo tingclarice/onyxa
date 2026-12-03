@@ -84,11 +84,13 @@ export async function inviteMemberAction(
 ): Promise<ActionResult> {
   const actor = await requireUser();
 
+  let emailSent = false;
   try {
     const input = invitationSchema
       .extend({ businessId: identifierSchema })
       .parse(readFormFields(formData));
-    await inviteMember(actor, input.businessId, input.email);
+    const result = await inviteMember(actor, input.businessId, input.email);
+    emailSent = result.emailSent;
   } catch (error) {
     return toErrorResult(error);
   }
@@ -96,7 +98,9 @@ export async function inviteMemberAction(
   revalidatePath("/", "layout");
   return {
     status: "success",
-    message: "Undangan dikirim ke inbox penerima. Berlaku selama 7 hari.",
+    message: emailSent
+      ? "Undangan dikirim ke email & inbox penerima. Berlaku selama 7 hari."
+      : "Undangan dikirim ke inbox penerima (berlaku 7 hari). Email belum terkirim — periksa konfigurasi SMTP.",
   };
 }
 
