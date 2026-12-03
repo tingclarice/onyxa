@@ -46,7 +46,7 @@ function ReceiptItemRow({
   return (
     <div className={cn("min-w-0 space-y-2.5", className)}>
       {/* Row 1: Nama barang + Jumlah + Satuan */}
-      <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-12">
+      <div className="grid min-w-0 grid-cols-2 items-end gap-2.5 sm:grid-cols-12">
         <div className="col-span-2 min-w-0 sm:col-span-6">
           <CatalogItemPicker
             id={`${rowId}-name`}
@@ -105,7 +105,7 @@ function ReceiptItemRow({
       </div>
 
       {/* Row 2: Harga satuan + Jumlah sebelum potongan + Potongan barang */}
-      <div className="grid min-w-0 gap-2.5 sm:grid-cols-3">
+      <div className="grid min-w-0 items-end gap-2.5 sm:grid-cols-3">
         <CurrencyInput
           id={`${rowId}-unit-price`}
           label="Harga satuan"
@@ -134,7 +134,7 @@ function ReceiptItemRow({
         <div className="min-w-0 space-y-1.5">
           <label
             htmlFor={`${rowId}-expense-category`}
-            className="block text-xs font-medium text-muted-foreground"
+            className="flex min-h-5 items-center text-xs font-medium text-muted-foreground"
           >
             Kategori (opsional)
           </label>
@@ -146,7 +146,7 @@ function ReceiptItemRow({
               const matched = EXPENSE_CATEGORIES.find((cat) => cat === raw) ?? null;
               onChange({ ...item, expense_category: matched as ExpenseCategory | null });
             }}
-            className="h-10 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="h-12 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <option value="">Belum dikategorikan</option>
             {EXPENSE_CATEGORIES.map((category) => (
@@ -160,7 +160,7 @@ function ReceiptItemRow({
         <div className="min-w-0 space-y-1.5">
           <label
             htmlFor={`${rowId}-stock-before`}
-            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"
+            className="inline-flex min-h-5 items-center gap-1 text-xs font-medium text-muted-foreground"
           >
             <span className="truncate">Sisa stok ({stockUnitHint})</span>
             <InfoTooltip
@@ -201,7 +201,7 @@ function ReceiptItemRow({
           )}
         </div>
 
-        <div className="flex h-10 items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 text-sm font-semibold">
+        <div className="flex h-12 items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 text-sm font-semibold">
           <span className="text-xs font-medium text-muted-foreground">Subtotal</span>
           <span className="tabular-nums">
             {errors?.discount ? "—" : formatRupiah(calculateNetLineTotal(item))}

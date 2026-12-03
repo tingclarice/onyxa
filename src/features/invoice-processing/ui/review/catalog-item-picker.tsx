@@ -53,8 +53,8 @@ export function CatalogItemPicker({ id, item, catalog, error, onChange }: {
   }
 
   return (
-    <div className="space-y-2">
-      <label htmlFor={id} className="block text-base font-medium">Nama barang</label>
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium">Nama barang</label>
       {warning && <p id={id + "-warning"} role="status" className="flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
         <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{warning}
       </p>}

@@ -36,7 +36,7 @@ function CurrencyInput({
 
   return (
     <div className="min-w-0 space-y-1.5">
-      <label htmlFor={inputId} className="block text-sm font-medium">
+      <label htmlFor={inputId} className="flex min-h-6 items-center text-sm font-medium">
         {label}
       </label>
       <Input
