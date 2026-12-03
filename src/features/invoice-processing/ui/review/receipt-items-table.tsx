@@ -89,35 +89,35 @@ export function ReceiptItemsTable({
     <div className="overflow-x-auto rounded-xl border bg-card">
       <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
         <caption className="sr-only">Daftar barang di nota</caption>
-        <thead className="border-b bg-muted/50 text-muted-foreground">
-          <tr>
-            <th scope="col" className="w-10 px-2 py-3 text-center font-medium">
+        <thead className="sticky top-0 z-10 border-b-2 border-border bg-muted/85 text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur-xs">
+          <tr className="divide-x divide-border/50">
+            <th scope="col" className="w-10 px-2 py-2.5 text-center">
               No.
             </th>
-            <th scope="col" className="px-3 py-3 font-medium sm:px-4">
+            <th scope="col" className="px-3 py-2.5">
               Barang
             </th>
-            <th scope="col" className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">
+            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
               Jumlah
             </th>
-            <th scope="col" className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">
+            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
               Harga satuan
             </th>
-            <th scope="col" className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">
+            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
               Jumlah harga
             </th>
-            <th scope="col" className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">
+            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
               Potongan
             </th>
-            <th scope="col" className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">
+            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
               Subtotal
             </th>
-            <th scope="col" className="whitespace-nowrap px-3 py-3 text-right font-medium sm:px-4">
+            <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
               Aksi
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y">
+        <tbody className="divide-y divide-border/70">
           {items.map((item, index) => {
             const isEditing = editingIndex === index;
             const { displayName, catalogWarning, discountError, errorMessages } =
@@ -130,15 +130,15 @@ export function ReceiptItemsTable({
               <tr
                 key={`${index}-${item.raw_name}-${item.catalog_item_id ?? "new"}`}
                 className={cn(
-                  "align-top transition-colors hover:bg-muted/30",
+                  "divide-x divide-border/40 align-top transition-colors even:bg-muted/25 hover:bg-muted/50",
                   isEditing && "bg-primary/5 hover:bg-primary/10",
                   hasRowError && "bg-destructive/5",
                 )}
               >
-                <td className="w-10 px-2 py-3 text-center text-xs text-muted-foreground tabular-nums">
+                <td className="w-10 px-2 py-2.5 text-center text-xs text-muted-foreground tabular-nums">
                   {index + 1}
                 </td>
-                <td className="min-w-44 px-3 py-3 sm:px-4">
+                <td className="min-w-44 px-3 py-2.5">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-foreground">
@@ -221,6 +221,17 @@ export function ReceiptItemsTable({
             );
           })}
         </tbody>
+        <tfoot className="border-t-2 border-border bg-muted/50 font-semibold">
+          <tr className="divide-x divide-border/50">
+            <td colSpan={6} className="px-3 py-2.5 text-right text-xs uppercase tracking-wide text-muted-foreground">
+              Subtotal ({items.length} barang)
+            </td>
+            <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
+              {formatRupiah(items.reduce((sum, item) => sum + calculateNetLineTotal(item), 0))}
+            </td>
+            <td className="px-3 py-2.5" />
+          </tr>
+        </tfoot>
       </table>
     </div>
   );

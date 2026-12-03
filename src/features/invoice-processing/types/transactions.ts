@@ -8,6 +8,7 @@ export type PayTransactionResult =
 
 export interface ReceiptTransaction {
   id: string;
+  receiptNumber?: string | null;
   supplierName: string;
   date: string;
   status: TransactionStatus;

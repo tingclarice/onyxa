@@ -18,12 +18,13 @@ export async function listReceiptsForBusiness(
       orderBy: [{ receiptDate: "desc" }, { id: "desc" }],
       skip,
       take: BATCH_SIZE,
-      select: { id: true, receiptDate: true, supplierName: true, status: true, paidAt: true, total: true },
+      select: { id: true, receiptNumber: true, receiptDate: true, supplierName: true, status: true, paidAt: true, total: true },
     });
 
     for (const row of rows) {
       receipts.push({
         id: row.id,
+        receiptNumber: row.receiptNumber ?? null,
         date: row.receiptDate.toISOString().slice(0, 10),
         supplierName: row.supplierName,
         status: row.status === "SAVED" ? "saved" : "needs-check",

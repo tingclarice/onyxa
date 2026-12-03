@@ -46,11 +46,11 @@ export function OpnameAuditSection({
             </p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
-                <tr>
-                  <th scope="col" className="w-10 px-2 py-2.5 text-center font-medium">No.</th>
-                  <th className="px-4 py-2.5 font-medium">Periode</th>
+            <table className="w-full border-collapse text-left text-sm">
+              <thead className="sticky top-0 z-10 border-y-2 border-border bg-muted/85 text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur-xs">
+                <tr className="divide-x divide-border/50">
+                  <th scope="col" className="w-10 px-2 py-2.5 text-center">No.</th>
+                  <th className="px-3 py-2.5">Periode</th>
                   <th className="px-4 py-2.5 font-medium">
                     <span className="inline-flex items-center gap-1">
                       Stok awal
@@ -107,16 +107,16 @@ export function OpnameAuditSection({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y divide-border/70">
                 {item.audits.map((audit, index) => (
                   <tr
                     key={`${audit.fromSnapshot.id}-${audit.toSnapshot.id}`}
-                    className="align-top"
+                    className="divide-x divide-border/40 align-top even:bg-muted/25 hover:bg-muted/50"
                   >
-                    <td className="w-10 px-2 py-3 text-center text-xs text-muted-foreground tabular-nums">
+                    <td className="w-10 px-2 py-2.5 text-center text-xs text-muted-foreground tabular-nums">
                       {index + 1}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <div className="font-medium">
                         {formatDate(audit.fromSnapshot.recordedAt.slice(0, 10))} –{" "}
                         {formatDate(audit.toSnapshot.recordedAt.slice(0, 10))}

@@ -205,49 +205,49 @@ function PriceTrendSection({
 
       {series.length >= 2 && <PriceTrendSvgChart series={series} />}
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              <th scope="col" className="w-9 pb-2.5 pr-2 text-center">No.</th>
-              <th className="pb-2.5 pr-4">Tanggal</th>
-              <th className="pb-2.5 pr-4">Supplier</th>
-              <th className="pb-2.5 pr-4 text-right">Jumlah</th>
-              <th className="pb-2.5 pr-4 text-right">
+      <div className="overflow-x-auto rounded-xl border bg-card">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="sticky top-0 z-10 border-b-2 border-border bg-muted/85 text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur-xs">
+            <tr className="divide-x divide-border/50">
+              <th scope="col" className="w-9 px-2 py-2.5 text-center">No.</th>
+              <th className="px-3 py-2.5">Tanggal</th>
+              <th className="px-3 py-2.5">Supplier</th>
+              <th className="px-3 py-2.5 text-right">Jumlah</th>
+              <th className="px-3 py-2.5 text-right">
                 Harga/{unitDisplay}
               </th>
-              <th className="pb-2.5 pr-4 text-right">EMA Sebelum</th>
-              <th className="pb-2.5 pr-4 text-right">EMA Baru</th>
-              <th className="pb-2.5 text-right">Varians (PPV)</th>
+              <th className="px-3 py-2.5 text-right">EMA Sebelum</th>
+              <th className="px-3 py-2.5 text-right">EMA Baru</th>
+              <th className="px-3 py-2.5 text-right">Varians (PPV)</th>
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="divide-y divide-border/70">
             {[...series].reverse().map((pt, idx) => {
               const isFirstEver = idx === series.length - 1;
               return (
-                <tr key={pt.receiptLineId} className="tabular-nums">
-                  <td className="w-9 py-3 pr-2 text-center text-xs text-muted-foreground">
+                <tr key={pt.receiptLineId} className="divide-x divide-border/40 tabular-nums even:bg-muted/25 hover:bg-muted/50">
+                  <td className="w-9 px-2 py-2.5 text-center text-xs text-muted-foreground">
                     {idx + 1}
                   </td>
-                  <td className="py-3 pr-4 whitespace-nowrap">
+                  <td className="px-3 py-2.5 whitespace-nowrap">
                     {formatDate(pt.date)}
                   </td>
-                  <td className="py-3 pr-4 font-medium">
+                  <td className="px-3 py-2.5 font-medium">
                     {pt.supplierName}
                   </td>
-                  <td className="py-3 pr-4 text-right whitespace-nowrap text-muted-foreground">
+                  <td className="px-3 py-2.5 text-right whitespace-nowrap text-muted-foreground">
                     {pt.normalizedQuantity} {pt.normalizedUnit.toLowerCase()}
                   </td>
-                  <td className="py-3 pr-4 text-right font-semibold">
+                  <td className="px-3 py-2.5 text-right font-semibold">
                     {formatRupiah(pt.unitPrice)}
                   </td>
-                  <td className="py-3 pr-4 text-right text-muted-foreground">
+                  <td className="px-3 py-2.5 text-right text-muted-foreground">
                     {formatRupiah(pt.previousEmaUnitPrice)}
                   </td>
-                  <td className="py-3 pr-4 text-right text-muted-foreground">
+                  <td className="px-3 py-2.5 text-right text-muted-foreground">
                     {formatRupiah(pt.emaUnitPrice)}
                   </td>
-                  <td className="py-3 text-right">
+                  <td className="px-3 py-2.5 text-right">
                     {isFirstEver ? (
                       <span className="text-xs text-muted-foreground">
                         Baseline awal

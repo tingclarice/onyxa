@@ -28,35 +28,43 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       </header>
       <section aria-labelledby="barang">
         <h2 id="barang" className="mb-3 text-lg font-semibold">Barang yang dibeli</h2>
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full text-left text-sm tabular-nums">
-            <thead className="border-b bg-muted/50">
-              <tr>
-                <th scope="col" className="w-10 px-2 py-3 text-center">No.</th>
-                <th scope="col" className="p-3">Barang</th>
-                <th scope="col" className="p-3">Jumlah</th>
-                <th scope="col" className="p-3 text-right">Harga satuan</th>
-                <th scope="col" className="p-3 text-right">Potongan barang</th>
-                <th scope="col" className="p-3 text-right">Jumlah bersih</th>
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full border-collapse text-left text-sm tabular-nums">
+            <thead className="sticky top-0 z-10 border-b-2 border-border bg-muted/85 text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur-xs">
+              <tr className="divide-x divide-border/50">
+                <th scope="col" className="w-10 px-2 py-2.5 text-center">No.</th>
+                <th scope="col" className="px-3 py-2.5">Barang</th>
+                <th scope="col" className="px-3 py-2.5">Jumlah</th>
+                <th scope="col" className="px-3 py-2.5 text-right">Harga satuan</th>
+                <th scope="col" className="px-3 py-2.5 text-right">Potongan barang</th>
+                <th scope="col" className="px-3 py-2.5 text-right">Jumlah bersih</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-border/70">
               {receipt.lines.map((line, index) => (
-                <tr key={line.position}>
-                  <td className="w-10 px-2 py-3 text-center text-xs text-muted-foreground tabular-nums">{index + 1}</td>
-                  <th scope="row" className="p-3 font-medium">
+                <tr key={line.position} className="divide-x divide-border/40 even:bg-muted/25 hover:bg-muted/50">
+                  <td className="w-10 px-2 py-2.5 text-center text-xs text-muted-foreground tabular-nums">{index + 1}</td>
+                  <th scope="row" className="px-3 py-2.5 font-medium">
                     {line.name}
                     {line.printedName && line.printedName !== line.name && (
-                      <div className="mt-1 text-xs font-normal text-muted-foreground">Di nota: {line.printedName}</div>
+                      <div className="mt-0.5 text-xs font-normal text-muted-foreground">Di nota: {line.printedName}</div>
                     )}
                   </th>
-                  <td className="whitespace-nowrap p-3">{line.quantity.toLocaleString("id-ID", { maximumFractionDigits: 6 })} {line.unit}</td>
-                  <td className="p-3 text-right">{formatRupiah(line.unitPrice)}</td>
-                  <td className="p-3 text-right">{formatRupiah(line.discount)}</td>
-                  <td className="p-3 text-right">{formatRupiah(line.lineTotal)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5">{line.quantity.toLocaleString("id-ID", { maximumFractionDigits: 6 })} {line.unit}</td>
+                  <td className="px-3 py-2.5 text-right">{formatRupiah(line.unitPrice)}</td>
+                  <td className="px-3 py-2.5 text-right">{formatRupiah(line.discount)}</td>
+                  <td className="px-3 py-2.5 text-right font-medium">{formatRupiah(line.lineTotal)}</td>
                 </tr>
               ))}
             </tbody>
+            <tfoot className="border-t-2 border-border bg-muted/50 font-semibold">
+              <tr className="divide-x divide-border/50">
+                <td colSpan={5} className="px-3 py-2.5 text-right text-xs uppercase tracking-wide text-muted-foreground">
+                  Subtotal ({receipt.lines.length} barang)
+                </td>
+                <td className="px-3 py-2.5 text-right">{formatRupiah(receipt.subtotal)}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
         <dl className="ml-auto mt-5 max-w-sm space-y-2 tabular-nums">
