@@ -164,7 +164,7 @@ export function CashFlowChart({
             <BarChart
               data={cashFlow}
               barGap={4}
-              margin={{ left: 4, right: 12, top: 8, bottom: 4 }}
+              margin={{ left: 4, right: 12, top: 8, bottom: 8 }}
             >
               <CartesianGrid
                 vertical={false}
@@ -175,6 +175,8 @@ export function CashFlowChart({
                 dataKey="date"
                 tickFormatter={(date: string) => label.format(new Date(date))}
                 minTickGap={16}
+                tickMargin={12}
+                padding={{ left: 10, right: 10 }}
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}
@@ -184,7 +186,8 @@ export function CashFlowChart({
                 tickFormatter={(value: number) =>
                   value === 0 ? "0" : `Rp${axisNumber.format(value)}`
                 }
-                width={68}
+                width={76}
+                tickMargin={10}
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}

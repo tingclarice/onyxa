@@ -147,7 +147,7 @@ export function PriceTrendChart({ series }: { series: PriceSeriesPoint[] }) {
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={series}
-            margin={{ left: 4, right: 12, top: 8, bottom: 4 }}
+            margin={{ left: 4, right: 16, top: 8, bottom: 8 }}
           >
             <defs>
               <linearGradient id="priceAreaFill" x1="0" y1="0" x2="0" y2="1">
@@ -163,7 +163,9 @@ export function PriceTrendChart({ series }: { series: PriceSeriesPoint[] }) {
             <XAxis
               dataKey="date"
               tickFormatter={formatShortDate}
-              minTickGap={20}
+              minTickGap={24}
+              tickMargin={12}
+              padding={{ left: 18, right: 14 }}
               tickLine={false}
               axisLine={false}
               fontSize={12}
@@ -172,7 +174,8 @@ export function PriceTrendChart({ series }: { series: PriceSeriesPoint[] }) {
             <YAxis
               domain={[yMin, yMax]}
               tickFormatter={(value: number) => `Rp${compactAxis.format(value)}`}
-              width={70}
+              width={78}
+              tickMargin={10}
               tickLine={false}
               axisLine={false}
               fontSize={12}
