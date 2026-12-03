@@ -17,9 +17,12 @@ export function SpeedflowBadge({ speedflow, baseUnit }: SpeedflowBadgeProps) {
 
   return (
     <div className="relative z-10 flex flex-wrap items-center gap-1.5 text-xs">
-      <span className="font-medium text-foreground tabular-nums">
+      
+      {/* keterangan speedflow */}
+      {/* <span className="font-medium text-foreground tabular-nums">
         {formatPerDay(speedflow.speedflowPerDay, baseUnit)}
-      </span>
+      </span> */}
+      
       <span
         className={
           isCalibrated

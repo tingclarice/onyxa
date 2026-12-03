@@ -54,11 +54,7 @@ export default async function ItemDetailPage({
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
               {item.name}
             </h1>
-            <p className="mt-1 text-base text-muted-foreground">
-              Satuan dasar: {unitLabel(item.baseUnit)}
-              {last &&
-                ` · terakhir ${formatRupiah(last.unitPrice)}/${last.unit} dari ${last.supplierName} (${formatDate(last.date)})`}
-            </p>
+
           </div>
           <DeleteItemButton itemId={item.itemId} itemName={item.name} />
         </div>

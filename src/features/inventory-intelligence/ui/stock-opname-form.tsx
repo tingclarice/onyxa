@@ -93,12 +93,9 @@ export function StockOpnameForm({
       className="rounded-xl border bg-card p-4 shadow-xs sm:p-5"
     >
       <div className="mb-4 flex items-center gap-2">
-        <ClipboardCheck aria-hidden="true" className="size-5 text-primary" />
+        {/* <ClipboardCheck aria-hidden="true" className="size-5 text-primary" /> */}
         <div>
           <h3 className="text-base font-semibold">Catat Stock Opname</h3>
-          <p className="text-sm text-muted-foreground">
-            Hitung stok fisik di rak (isi 0 jika rak kosong) untuk mengkalibrasi kecepatan jual.
-          </p>
         </div>
       </div>
 
@@ -158,7 +155,7 @@ export function StockOpnameForm({
           disabled={isPending || isCooldownActive}
           className="min-h-10"
         >
-          {isPending ? "Menyimpan..." : "Simpan opname"}
+          {isPending ? "Menyimpan..." : "Simpan"}
         </Button>
       </div>
 

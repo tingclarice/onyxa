@@ -55,7 +55,6 @@ export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
               );
             })}
           </div>
-          <MovementBadge fsn={fsn} />
         </div>
       </div>
 

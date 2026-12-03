@@ -63,7 +63,11 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
                 <td className="px-4 py-3" title={describeMovement(item)}>
                   <div className="space-y-1.5">
                     <MovementBadge fsn={item.fsn} />
-                    <SpeedflowBadge speedflow={item.speedflow} baseUnit={item.baseUnit} />
+
+
+                    {/* keterangan edtimasi atau bukan */}
+                    {/* <SpeedflowBadge speedflow={item.speedflow} baseUnit={item.baseUnit} /> */}
+                    
                     {item.speedflow.estCurrentStock !== null && (
                       <p className="text-xs text-muted-foreground tabular-nums">
                         Sisa ±{formatQuantity(item.speedflow.estCurrentStock, item.baseUnit)}

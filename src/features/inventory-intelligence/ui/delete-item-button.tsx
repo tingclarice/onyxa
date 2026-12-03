@@ -61,7 +61,7 @@ export function DeleteItemButton({
         onClick={() => setConfirming(true)}
       >
         <Trash2 aria-hidden="true" />
-        Hapus barang
+        {/* Hapus barang */}
       </Button>
       {error && (
         <p role="alert" className="text-sm text-destructive">

@@ -42,11 +42,7 @@ export default async function BarangPage() {
     price.itemId,
     <div key={price.itemId} className="space-y-1">
       <PriceVarianceBadge alertLevel={price.alertLevel} variancePercent={price.latestVariancePercent} purchaseCount={price.purchaseCount} />
-      {price.cheapestAlternative && (
-        <p className="text-xs text-muted-foreground">
-          Lebih murah di {price.cheapestAlternative.recommendedSupplierName} · {formatRupiah(price.cheapestAlternative.recommendedLatestUnitPrice)}/{price.cheapestAlternative.normalizedUnit.toLowerCase()}
-        </p>
-      )}
+
     </div>,
   ]));
 

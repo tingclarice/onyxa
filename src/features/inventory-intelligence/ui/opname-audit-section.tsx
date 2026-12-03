@@ -20,13 +20,10 @@ export function OpnameAuditSection({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">
-            Kecepatan Jual &amp; Stock Opname
+            Kecepatan Jual & Stock Opname
           </h2>
-          <p className="text-sm text-muted-foreground">
-            Kecepatan keluar aktual berdasarkan catatan stock opname atau perkiraan dari riwayat restock.
-          </p>
         </div>
-        <SpeedflowBadge speedflow={item.speedflow} baseUnit={item.baseUnit} />
+        {/* <SpeedflowBadge speedflow={item.speedflow} baseUnit={item.baseUnit} /> */}
       </div>
 
       <StockOpnameForm

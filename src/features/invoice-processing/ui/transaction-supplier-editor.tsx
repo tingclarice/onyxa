@@ -40,8 +40,7 @@ export function TransactionSupplierEditor({
             setIsEditing(true);
           }}
         >
-          <Pencil aria-hidden="true" className="mr-1.5 size-4" />
-          Edit pemasok
+          <Pencil aria-hidden="true" className=" size-4" />
         </Button>
       </div>
     );

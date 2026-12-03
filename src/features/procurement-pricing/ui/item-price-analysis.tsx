@@ -44,11 +44,6 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
               tersimpan.
             </p>
           </div>
-          <PriceVarianceBadge
-            alertLevel={detail.alertLevel}
-            variancePercent={detail.latestVariancePercent}
-            purchaseCount={detail.purchaseCount}
-          />
         </div>
 
         {detail.latestUnitPrice === null ? (
@@ -112,7 +107,7 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
                 }`}
               >
                 {detail.purchaseCount < 2
-                  ? "Baru 1x beli"
+                  ? "-"
                   : formatSignedPercent(detail.latestVariancePercent)}
               </dd>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -124,7 +119,8 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
           </dl>
         )}
 
-        {alt && (
+        {/* Saran pemilihan supplier*/}
+        {/* {alt && (
           <div className="flex items-start gap-3 rounded-xl border border-amber-300/80 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30">
             <Sparkles
               aria-hidden="true"
@@ -154,7 +150,9 @@ export function ItemPriceAnalysis({ detail }: { detail: ItemPriceDetail }) {
               </p>
             </div>
           </div>
-        )}
+        )} */}
+
+
       </section>
 
       {detail.series.length > 0 && (
@@ -189,7 +187,7 @@ function PriceTrendSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="price-trend-heading" className="text-lg font-semibold">
-            Riwayat &amp; Tren Harga Beli
+            Riwayat & Tren Harga Beli
           </h2>
           <p className="text-sm text-muted-foreground">
             Perubahan harga per {unitDisplay} dari waktu ke waktu (kiri:
