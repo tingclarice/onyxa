@@ -98,10 +98,10 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
           Menampilkan {pageStart + 1}–{Math.min(pageStart + pageSize, sortedItems.length)} dari {sortedItems.length} barang
         </p>
       )}
-      <div className="max-h-[70vh] overflow-auto rounded-xl border bg-card">
+      <div className="table-scroll max-h-[70vh] overflow-auto rounded-xl border bg-card">
         <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
           <caption className="sr-only">Katalog barang usaha aktif</caption>
-          <thead className="sticky top-0 z-10 border-b-2 border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <thead className="sticky top-0 z-30 border-b-2 border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <tr className="divide-x divide-border/50">
               <th scope="col" className="w-10 px-2 py-2.5 text-center">No.</th>
               <th scope="col" className="px-3 py-2.5">

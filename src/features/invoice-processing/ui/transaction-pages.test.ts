@@ -39,7 +39,7 @@ test("transaction rows link to the detail page, show payment status, and render 
   assert.match(html, /Status/);
   assert.match(html, /Belum dibayar/);
   assert.match(html, /Sudah dibayar/);
-  assert.match(html, />PAY</);
+  assert.match(html, />Bayar</);
   assert.match(html, /Lunas/);
 });
 

@@ -140,3 +140,24 @@
     -ms-overflow-style: none;
   }
 }
+
+@supports not selector(::-webkit-scrollbar) {
+  .table-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+}
+.table-scroll::-webkit-scrollbar:vertical {
+  display: block;
+  width: 5px;
+}
+.table-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.table-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 9999px;
+}
+.table-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted-foreground);
+}

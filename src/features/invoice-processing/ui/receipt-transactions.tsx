@@ -419,10 +419,10 @@ export function ReceiptTransactions({ receipts }: { receipts: ReceiptTransaction
               </div>
             )}
           </div>
-          <div className="max-h-[70vh] overflow-auto rounded-xl border bg-card">
+          <div className="table-scroll max-h-[70vh] overflow-auto rounded-xl border bg-card">
             <table className="w-full border-collapse text-left text-sm">
               <caption className="sr-only">Nota pembelian untuk bisnis aktif</caption>
-              <thead className="sticky top-0 z-10 border-b-2 border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <thead className="sticky top-0 z-30 border-b-2 border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr className="divide-x divide-border/50">
                   <th scope="col" className="w-10 px-2 py-2.5 text-center">
                     <input
@@ -540,7 +540,7 @@ export function ReceiptTransactions({ receipts }: { receipts: ReceiptTransaction
                           disabled={pendingId === transaction.id || bulkPending}
                           onClick={() => void handlePay(transaction.id)}
                         >
-                          {pendingId === transaction.id ? "Menyimpan..." : "PAY"}
+                          {pendingId === transaction.id ? "Menyimpan..." : "Bayar"}
                         </Button>
                       )}
                     </td>

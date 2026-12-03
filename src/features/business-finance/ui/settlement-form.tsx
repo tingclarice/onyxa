@@ -47,7 +47,7 @@ export function SettlementForm({ today }: { today: string }) {
             <label className="grid gap-2 text-sm font-medium">Tanggal setoran
               <Input required name="date" type="date" max={today} defaultValue={today} />
             </label>
-            <label className="grid gap-2 text-sm font-medium">Cash (Rp)
+            <label className="grid gap-2 text-sm font-medium">Tunai (Rp)
               <Input name="cash" type="number" min="0" max="999999999999" step="0.01" placeholder="0" />
             </label>
             <label className="grid gap-2 text-sm font-medium">QRIS (Rp)

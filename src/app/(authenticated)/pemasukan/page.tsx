@@ -15,16 +15,16 @@ export default async function PemasukanPage({ searchParams }: PageProps<"/pemasu
   return <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 md:py-10">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div><h1 className="text-2xl font-bold tracking-tight md:text-3xl">Pemasukan</h1>
-        <p className="mt-1 text-muted-foreground">Riwayat setoran usaha dari Cash dan QRIS.</p></div>
+        <p className="mt-1 text-muted-foreground">Riwayat setoran usaha dari Tunai dan QRIS.</p></div>
       <SettlementForm today={today} />
     </header>
-    <div className="max-h-[70vh] overflow-auto rounded-xl border bg-card">
+    <div className="table-scroll max-h-[70vh] overflow-auto rounded-xl border bg-card">
       <table className="w-full min-w-[35rem] border-collapse text-left text-sm tabular-nums">
         <caption className="sr-only">Riwayat pencatatan pemasukan</caption>
-        <thead className="sticky top-0 z-10 border-b-2 border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <thead className="sticky top-0 z-30 border-b-2 border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           <tr className="divide-x divide-border/50">
             <th className="w-10 px-2 py-2.5 text-center" scope="col">No.</th>
-            {["Tanggal", "Cash", "QRIS", "Jumlah setoran", "Dicatat oleh"].map((label) =>
+            {["Tanggal", "Tunai", "QRIS", "Jumlah setoran", "Dicatat oleh"].map((label) =>
               <th key={label} className="px-3 py-2.5" scope="col">{label}</th>)}
           </tr>
         </thead>
