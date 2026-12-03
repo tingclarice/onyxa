@@ -14,6 +14,7 @@ export const businessColumns = {
   priceIncreaseAlertsEnabled: true,
   slowMovingAlertsEnabled: true,
   slowMovingGracePercent: true,
+  slowMovingDohDays: true,
 } satisfies Prisma.BusinessSelect;
 
 export const membershipColumns = {

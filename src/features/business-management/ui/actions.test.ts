@@ -240,3 +240,32 @@ test("No closes the invitation without joining or selecting a business", async (
   assert.equal(savedCookie, undefined);
   assert.equal(revalidations, 1);
 });
+
+test("owner can update slowMovingDohDays and invalid values are rejected", async () => {
+  actor = { id: ownerMembership.userId, email: ownerMembership.email };
+
+  const valid = new FormData();
+  valid.set("businessId", businessId);
+  valid.set("priceIncreaseThresholdPercent", "5");
+  valid.set("priceIncreaseAlertsEnabled", "on");
+  valid.set("slowMovingAlertsEnabled", "on");
+  valid.set("slowMovingDohDays", "7");
+
+  const saved = await (await actions).updateAlertsAction(null, valid);
+  assert.equal(saved.status, "success");
+  assert.equal(database.businesses[0].slowMovingDohDays, 7);
+  assert.equal(revalidations, 1);
+
+  for (const badValue of ["0", "400", ""]) {
+    const invalid = new FormData();
+    invalid.set("businessId", businessId);
+    invalid.set("priceIncreaseThresholdPercent", "5");
+    invalid.set("priceIncreaseAlertsEnabled", "on");
+    invalid.set("slowMovingAlertsEnabled", "on");
+    invalid.set("slowMovingDohDays", badValue);
+
+    const rejected = await (await actions).updateAlertsAction(null, invalid);
+    assert.equal(rejected.status, "error");
+  }
+  assert.equal(database.businesses[0].slowMovingDohDays, 7);
+});

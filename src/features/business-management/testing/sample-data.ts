@@ -16,6 +16,7 @@ export const business: Business = {
   priceIncreaseAlertsEnabled: true,
   slowMovingAlertsEnabled: true,
   slowMovingGracePercent: 20,
+  slowMovingDohDays: 14,
 };
 
 export const ownerMembership: Membership = {

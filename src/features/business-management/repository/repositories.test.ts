@@ -14,6 +14,7 @@ const businessRow = {
   priceIncreaseAlertsEnabled: true,
   slowMovingAlertsEnabled: true,
   slowMovingGracePercent: 20,
+  slowMovingDohDays: 14,
 };
 const memberRow = {
   id: "member",

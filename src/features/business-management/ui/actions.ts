@@ -201,6 +201,14 @@ export async function updateAlertsAction(
       ...(fields.slowMovingGracePercent !== undefined && fields.slowMovingGracePercent !== ""
         ? { slowMovingGracePercent: Number(fields.slowMovingGracePercent) }
         : {}),
+      ...(fields.slowMovingDohDays !== undefined
+        ? {
+            slowMovingDohDays:
+              fields.slowMovingDohDays === ""
+                ? Number.NaN
+                : Number(fields.slowMovingDohDays),
+          }
+        : {}),
     });
     await updateAlertPreferences(actor, businessId, input);
   } catch (error) {

@@ -1,0 +1,1 @@
+ALTER TABLE "Business" ADD COLUMN "slowMovingDohDays" INTEGER NOT NULL DEFAULT 14;

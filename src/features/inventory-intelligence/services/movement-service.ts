@@ -11,6 +11,7 @@ import {
   toLocalDateKey,
 } from "../core/burn-rate-rules";
 import {
+  SLOW_MOVING_DOH_DAYS,
   buildSegmentChain,
   calculateLiveSpeedflow,
   calculateOpnameAuditHistory,
@@ -40,20 +41,22 @@ export async function deleteCatalogItem(
 export async function getItemMovements(
   businessId: string,
   now: Date = new Date(),
+  slowMovingDohDays: number = SLOW_MOVING_DOH_DAYS,
 ): Promise<ItemMovement[]> {
   const [histories, allSnapshots] = await Promise.all([
     listItemPurchaseHistories(businessId),
     listStockSnapshotsForBusiness(businessId),
   ]);
-  return buildStoreItemMovements(histories, allSnapshots, now);
+  return buildStoreItemMovements(histories, allSnapshots, now, slowMovingDohDays);
 }
 
 /** Only DEAD_STOCK or SLOW_MOVING items (for warning lists). */
 export async function getSlowingItems(
   businessId: string,
   now: Date = new Date(),
+  slowMovingDohDays: number = SLOW_MOVING_DOH_DAYS,
 ): Promise<ItemMovement[]> {
-  const movements = await getItemMovements(businessId, now);
+  const movements = await getItemMovements(businessId, now, slowMovingDohDays);
   return movements.filter(
     (movement) =>
       movement.fsn.status === "DEAD_STOCK" || movement.fsn.status === "SLOW_MOVING",
@@ -65,6 +68,7 @@ export async function getItemMovementDetail(
   businessId: string,
   itemId: string,
   now: Date = new Date(),
+  slowMovingDohDays: number = SLOW_MOVING_DOH_DAYS,
 ): Promise<ItemMovementDetail | null> {
   const [histories, allSnapshots] = await Promise.all([
     listItemPurchaseHistories(businessId),
@@ -73,7 +77,7 @@ export async function getItemMovementDetail(
   const history = histories.find((entry) => entry.itemId === itemId);
   if (!history) return null;
 
-  const movements = buildStoreItemMovements(histories, allSnapshots, now);
+  const movements = buildStoreItemMovements(histories, allSnapshots, now, slowMovingDohDays);
   const movement = movements.find((entry) => entry.itemId === itemId);
   if (!movement) return null;
 
@@ -99,6 +103,7 @@ function buildStoreItemMovements(
   histories: ItemPurchaseHistory[],
   allSnapshots: StockSnapshotRecord[],
   now: Date,
+  slowMovingDohDays: number,
 ): ItemMovement[] {
   const snapshotsByItem = new Map<string, StockSnapshotRecord[]>();
   for (const snapshot of allSnapshots) {
@@ -122,6 +127,7 @@ function buildStoreItemMovements(
       restocks,
     })),
     now,
+    { slowMovingDohDays },
   );
 
   const movements: ItemMovement[] = computed.map(({ history, restocks, speedflow }) => ({

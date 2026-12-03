@@ -67,6 +67,8 @@ model Business {
   slowMovingAlertsEnabled       Boolean      @default(true)
   // Melambat is shown only when a restock is late by more than this % of the expected time.
   slowMovingGracePercent        Int          @default(20)
+  // Remaining stock estimated to last more than this many days is classified as SLOW_MOVING.
+  slowMovingDohDays             Int          @default(14)
   createdAt                     DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt                     DateTime     @updatedAt @db.Timestamptz(3)
 

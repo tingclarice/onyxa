@@ -16,7 +16,11 @@ import {
 /** All items of the active business with their speedflow and FSN status (for /barang and /beranda). */
 export async function getActiveBusinessItemMovements(): Promise<ItemMovement[]> {
   const { membership } = await requireActiveBusiness();
-  return getItemMovements(membership.businessId);
+  return getItemMovements(
+    membership.businessId,
+    undefined,
+    membership.business.slowMovingDohDays,
+  );
 }
 
 /** One item of the active business (for /barang/[id]). Null when not found. */
@@ -24,7 +28,12 @@ export async function getActiveBusinessItemDetail(
   itemId: string,
 ): Promise<ItemMovementDetail | null> {
   const { membership } = await requireActiveBusiness();
-  return getItemMovementDetail(membership.businessId, itemId);
+  return getItemMovementDetail(
+    membership.businessId,
+    itemId,
+    undefined,
+    membership.business.slowMovingDohDays,
+  );
 }
 
 /** Slowing/dead-stock items for warning lists, respecting the alert setting. */
@@ -33,6 +42,10 @@ export async function getActiveBusinessSlowMovingWarnings(): Promise<SlowMovingW
   const business = membership.business;
   if (!business.slowMovingAlertsEnabled) return { enabled: false, slowingItems: [] };
 
-  const slowingItems = await getSlowingItems(business.id);
+  const slowingItems = await getSlowingItems(
+    business.id,
+    undefined,
+    business.slowMovingDohDays,
+  );
   return { enabled: true, slowingItems };
 }

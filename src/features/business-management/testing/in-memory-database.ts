@@ -114,6 +114,7 @@ export function installInMemoryDatabase() {
           priceIncreaseAlertsEnabled: true,
           slowMovingAlertsEnabled: true,
           slowMovingGracePercent: 20,
+          slowMovingDohDays: 14,
         };
         database.businesses.push(business);
         database.members.push({

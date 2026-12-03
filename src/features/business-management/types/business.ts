@@ -28,6 +28,12 @@ export const alertPreferencesSchema = z.object({
     .min(0, "Toleransi minimal 0%.")
     .max(300, "Toleransi maksimal 300%.")
     .optional(),
+  slowMovingDohDays: z
+    .number({ error: "Batas stok lambat harus berupa angka." })
+    .int("Batas stok lambat harus bilangan bulat.")
+    .min(1, "Batas stok lambat minimal 1 hari.")
+    .max(365, "Batas stok lambat maksimal 365 hari.")
+    .optional(),
 });
 export type BusinessProfileInput = z.infer<typeof businessProfileSchema>;
 export type AlertPreferences = z.infer<typeof alertPreferencesSchema>;
@@ -40,6 +46,7 @@ export interface Business extends BusinessProfileInput, AlertPreferences {
   id: string;
   profileImageUrl: string | null;
   slowMovingGracePercent: number;
+  slowMovingDohDays: number;
 }
 export interface Membership {
   id: string;

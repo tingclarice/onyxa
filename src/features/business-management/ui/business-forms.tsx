@@ -182,6 +182,25 @@ export function AlertPreferencesForm({
             defaultValue={business.priceIncreaseThresholdPercent}
           />
         </label>
+        <label
+          className="block space-y-2 text-sm font-medium"
+          htmlFor="slow-moving-doh-days"
+        >
+          <span>Batas stok lambat (hari)</span>
+          <Input
+            id="slow-moving-doh-days"
+            name="slowMovingDohDays"
+            type="number"
+            required
+            min={1}
+            max={365}
+            step="1"
+            defaultValue={business.slowMovingDohDays}
+          />
+          <p className="text-xs font-normal text-muted-foreground">
+            Barang ditandai lambat jika perkiraan sisa stok bertahan lebih dari jumlah hari ini.
+          </p>
+        </label>
         <label className="flex min-h-11 items-center gap-3 text-sm">
           <input
             className="size-4 accent-emerald-700"

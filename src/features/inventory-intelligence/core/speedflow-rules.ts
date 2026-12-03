@@ -299,7 +299,14 @@ export function classifyStoreFsn(
     restocks: RestockEvent[];
   }[],
   now: Date,
+  options: { slowMovingDohDays?: number } = {},
 ): Map<string, FsnClassification> {
+  const slowMovingDohDays =
+    options.slowMovingDohDays !== undefined &&
+    Number.isFinite(options.slowMovingDohDays) &&
+    options.slowMovingDohDays > 0
+      ? options.slowMovingDohDays
+      : SLOW_MOVING_DOH_DAYS;
   const today = toLocalDateKey(now);
   const cutoff45 = addDays(today, -RECENT_OPNAME_DAYS);
   const result = new Map<string, FsnClassification>();
@@ -368,7 +375,7 @@ export function classifyStoreFsn(
 
   for (const entry of activeEntries) {
     const { speedflowPerDay, daysOnHand } = entry.speedflow;
-    const isSlowByDoh = daysOnHand !== null && daysOnHand > SLOW_MOVING_DOH_DAYS;
+    const isSlowByDoh = daysOnHand !== null && daysOnHand > slowMovingDohDays;
     const isSlowByPercentile =
       p20 !== null && speedflowPerDay <= p20 && speedflowPerDay < SLOW_MOVING_MAX_VELOCITY;
 

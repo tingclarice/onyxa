@@ -365,6 +365,45 @@ describe("FSN Classification & 24h Cooldown", () => {
     assert.equal(fsn.get("same-day-later-opname")?.status, "DEAD_STOCK");
   });
 
+  test("Respects custom slowMovingDohDays threshold per business", () => {
+    const now = new Date("2026-11-20T05:00:00.000Z"); // 2026-11-20 WIB
+    // doh-10: Nov 1 (20) -> Nov 11 (38): 20 sold / 10 days = 2/day; 9 days later on Nov 20 est=20 -> daysOnHand = 10.
+    // doh-21: Nov 1 (20) -> Nov 10 (100), Nov 11 snapshot 90: 3/day; 9 days later on Nov 20 est=63 -> daysOnHand = 21.
+    const restock10 = [restock("r-1", "2026-11-01", 20), restock("r-2", "2026-11-11", 38)];
+    const restock21 = [restock("q-1", "2026-11-01", 20), restock("q-2", "2026-11-10", 100)];
+    const snap21 = [snapshot("sq", "2026-11-11", 90, 90)];
+
+    const entries = [
+      {
+        itemId: "doh-10",
+        restocks: restock10,
+        snapshots: [],
+        speedflow: calculateLiveSpeedflow(restock10, [], now),
+      },
+      {
+        itemId: "doh-21",
+        restocks: restock21,
+        snapshots: snap21,
+        speedflow: calculateLiveSpeedflow(restock21, snap21, now),
+      },
+    ];
+
+    // Default (14d): doh-10 is NORMAL, doh-21 is SLOW_MOVING.
+    const defaultFsn = classifyStoreFsn(entries, now);
+    assert.equal(defaultFsn.get("doh-10")?.status, "NORMAL");
+    assert.equal(defaultFsn.get("doh-21")?.status, "SLOW_MOVING");
+
+    // Strict shop (7d): both doh-10 and doh-21 are SLOW_MOVING.
+    const strictFsn = classifyStoreFsn(entries, now, { slowMovingDohDays: 7 });
+    assert.equal(strictFsn.get("doh-10")?.status, "SLOW_MOVING");
+    assert.equal(strictFsn.get("doh-21")?.status, "SLOW_MOVING");
+
+    // Relaxed shop (30d): both doh-10 and doh-21 are NORMAL.
+    const relaxedFsn = classifyStoreFsn(entries, now, { slowMovingDohDays: 30 });
+    assert.equal(relaxedFsn.get("doh-10")?.status, "NORMAL");
+    assert.equal(relaxedFsn.get("doh-21")?.status, "NORMAL");
+  });
+
   test("24-hour standalone opname cooldown returns expiry timestamp within 24h and null after", () => {
     const snap = snapshot("s-1", "2026-11-10", 5, 5, {
       createdAt: "2026-11-10T08:00:00.000Z",
