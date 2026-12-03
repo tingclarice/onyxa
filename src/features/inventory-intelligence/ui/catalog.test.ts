@@ -229,5 +229,6 @@ test("formatSpeedRate and MovementExplanation support Harian, Mingguan, and Bula
       },
     }),
   );
-  assert.match(uncalculableHtml, /Belum dapat dihitung/);
+  assert.match(uncalculableHtml, /Kecepatan jual<\/dt><dd[^>]*>-<\/dd>/);
+  assert.doesNotMatch(uncalculableHtml, /Belum dapat dihitung/);
 });

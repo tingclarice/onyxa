@@ -68,7 +68,7 @@ export function MovementExplanation({ item }: { item: ItemMovementDetail }) {
           value={
             hasCalculableSpeed
               ? formatSpeedRate(speedflow.speedflowPerDay, baseUnit, period)
-              : "Belum dapat dihitung"
+              : "-"
           }
         />
         <Fact label="Tingkat keyakinan" value={confidenceText} />
