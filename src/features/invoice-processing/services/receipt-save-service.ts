@@ -134,6 +134,7 @@ export async function saveReceiptInTransaction(
     supplierName,
     receiptNumber: receipt.receipt_number?.trim() || null,
     receiptDate: receipt.date,
+    dueDate: receipt.due_date?.trim() || null,
     total: hasReceiptAdjustments(receipt)
       ? calculateReceiptTotal(receipt.items, receipt.discount, charges)
       : receipt.total,

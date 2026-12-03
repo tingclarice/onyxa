@@ -11,6 +11,7 @@ export interface ReceiptTransaction {
   receiptNumber?: string | null;
   supplierName: string;
   date: string;
+  dueDate?: string | null;
   status: TransactionStatus;
   isPaid: boolean;
   total: number;
@@ -20,6 +21,7 @@ export interface TransactionDetail {
   supplierName: string;
   receiptNumber: string | null;
   date: string;
+  dueDate?: string | null;
   discount: number;
   tax: number;
   shippingFee: number;

@@ -386,7 +386,7 @@ export function ReceiptReviewForm({ manual, draft, catalog }: { manual: boolean;
                 error={errors.supplier_name?.message}
                 {...register("supplier_name")}
               />
-              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <div className="grid min-w-0 gap-4 sm:grid-cols-3">
                 <ConfidenceField
                   type="date"
                   label="Tanggal nota"
@@ -394,6 +394,22 @@ export function ReceiptReviewForm({ manual, draft, catalog }: { manual: boolean;
                   error={errors.date?.message}
                   {...register("date")}
                 />
+                <div className="min-w-0 space-y-2">
+                  <label htmlFor="receipt-due-date" className="block text-base font-medium">
+                    Jatuh tempo (opsional)
+                  </label>
+                  <Input
+                    id="receipt-due-date"
+                    type="date"
+                    aria-invalid={Boolean(errors.due_date) || undefined}
+                    {...register("due_date")}
+                  />
+                  {errors.due_date?.message && (
+                    <p className="text-sm font-medium text-destructive">
+                      {errors.due_date.message}
+                    </p>
+                  )}
+                </div>
                 <div className="min-w-0 space-y-2">
                   <label htmlFor="receipt-number" className="block text-base font-medium">
                     Nomor nota (opsional)

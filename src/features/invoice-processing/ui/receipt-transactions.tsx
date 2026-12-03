@@ -21,10 +21,23 @@ import { payTransactionAction } from "./actions";
 import type { ReceiptTransaction, TransactionStatus } from "../types/transactions";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
-type StatusFilter = "all" | TransactionStatus | "unpaid" | "paid";
+type StatusFilter = "all" | TransactionStatus | "unpaid" | "overdue" | "paid";
 type SortKey = "date" | "supplierName" | "isPaid" | "total";
 type SortDir = "asc" | "desc";
 const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
+
+function getTodayJakarta(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function isReceiptOverdue(transaction: ReceiptTransaction, today: string): boolean {
+  return !transaction.isPaid && Boolean(transaction.dueDate && transaction.dueDate < today);
+}
 
 const statusOptions: {
   value: StatusFilter;
@@ -32,6 +45,7 @@ const statusOptions: {
 }[] = [
     { value: "all", label: "Semua status" },
     { value: "unpaid", label: "Belum dibayar" },
+    { value: "overdue", label: "Terlambat / Jatuh tempo" },
     { value: "paid", label: "Sudah dibayar" },
     { value: "needs-check", label: "Perlu dicek" },
   ];
@@ -52,12 +66,42 @@ export function ReceiptTransactions({ receipts }: { receipts: ReceiptTransaction
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [pageSize, setPageSize] = useState<number>(25);
   const [page, setPage] = useState<number>(1);
+  const today = useMemo(() => getTodayJakarta(), []);
   const transactions = useMemo(
     () => (receipts ?? noTransactions).map((item) => (
       optimisticPaidIds[item.id] ? { ...item, isPaid: true } : item
     )),
     [optimisticPaidIds, receipts],
   );
+  const payableSummary = useMemo(() => {
+    let unpaidTotal = 0;
+    let unpaidCount = 0;
+    let overdueTotal = 0;
+    let overdueCount = 0;
+    let paidTotal = 0;
+    let paidCount = 0;
+    for (const item of transactions) {
+      if (item.isPaid) {
+        paidTotal += Math.round(item.total * 100);
+        paidCount += 1;
+      } else {
+        unpaidTotal += Math.round(item.total * 100);
+        unpaidCount += 1;
+        if (isReceiptOverdue(item, today)) {
+          overdueTotal += Math.round(item.total * 100);
+          overdueCount += 1;
+        }
+      }
+    }
+    return {
+      unpaidTotal: unpaidTotal / 100,
+      unpaidCount,
+      overdueTotal: overdueTotal / 100,
+      overdueCount,
+      paidTotal: paidTotal / 100,
+      paidCount,
+    };
+  }, [today, transactions]);
   const filteredTransactions = useMemo(() => {
     const normalizedSupplier = supplierFilter.trim().toLocaleLowerCase("id-ID");
 
@@ -77,11 +121,12 @@ export function ReceiptTransactions({ receipts }: { receipts: ReceiptTransaction
       const matchesStatus =
         statusFilter === "all" ||
         (statusFilter === "unpaid" && !transaction.isPaid) ||
+        (statusFilter === "overdue" && isReceiptOverdue(transaction, today)) ||
         (statusFilter === "paid" && transaction.isPaid) ||
         (statusFilter === "needs-check" && transaction.status === "needs-check");
       return matchesSupplier && matchesStart && matchesEnd && matchesStatus;
     });
-  }, [endDate, startDate, statusFilter, supplierFilter, transactions]);
+  }, [endDate, startDate, statusFilter, supplierFilter, today, transactions]);
 
   const sortedTransactions = useMemo(() => {
     const list = [...filteredTransactions];
@@ -242,6 +287,58 @@ export function ReceiptTransactions({ receipts }: { receipts: ReceiptTransaction
 
   return (
     <>
+      {transactions.length > 0 && (
+        <dl
+          aria-label="Ringkasan hutang usaha"
+          className="mb-5 grid gap-3 sm:grid-cols-3"
+        >
+          <div className="rounded-xl border bg-card p-4">
+            <dt className="text-xs font-medium text-muted-foreground">
+              Hutang belum dibayar
+            </dt>
+            <dd className="mt-1.5 text-xl font-bold tabular-nums">
+              {formatRupiah(payableSummary.unpaidTotal)}
+            </dd>
+            <dd className="mt-0.5 text-xs text-muted-foreground">
+              {payableSummary.unpaidCount} nota belum lunas
+            </dd>
+          </div>
+          <div
+            className={`rounded-xl border p-4 ${
+              payableSummary.overdueCount > 0
+                ? "border-destructive/40 bg-destructive/5"
+                : "bg-card"
+            }`}
+          >
+            <dt className="text-xs font-medium text-muted-foreground">
+              Jatuh tempo / terlambat
+            </dt>
+            <dd
+              className={`mt-1.5 text-xl font-bold tabular-nums ${
+                payableSummary.overdueCount > 0 ? "text-destructive" : ""
+              }`}
+            >
+              {formatRupiah(payableSummary.overdueTotal)}
+            </dd>
+            <dd className="mt-0.5 text-xs text-muted-foreground">
+              {payableSummary.overdueCount > 0
+                ? `${payableSummary.overdueCount} nota lewat jatuh tempo`
+                : "Tidak ada tagihan terlambat"}
+            </dd>
+          </div>
+          <div className="rounded-xl border bg-card p-4">
+            <dt className="text-xs font-medium text-muted-foreground">
+              Sudah dilunasi
+            </dt>
+            <dd className="mt-1.5 text-xl font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+              {formatRupiah(payableSummary.paidTotal)}
+            </dd>
+            <dd className="mt-0.5 text-xs text-muted-foreground">
+              {payableSummary.paidCount} nota lunas
+            </dd>
+          </div>
+        </dl>
+      )}
       <section
         aria-label="Filter transaksi"
         className="mb-6 grid gap-4 rounded-2xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
@@ -513,17 +610,35 @@ export function ReceiptTransactions({ receipts }: { receipts: ReceiptTransaction
                       {transaction.status === "needs-check" && <div className="mt-1"><StatusBadge status="needs-check" /></div>}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5">
-                      {transaction.isPaid ? (
-                        <Badge variant="success">
-                          <Check aria-hidden="true" />
-                          Sudah dibayar
-                        </Badge>
-                      ) : (
-                        <Badge variant="warning">
-                          <Clock aria-hidden="true" />
-                          Belum dibayar
-                        </Badge>
-                      )}
+                      <div className="flex flex-col items-start gap-1">
+                        {transaction.isPaid ? (
+                          <Badge variant="success">
+                            <Check aria-hidden="true" />
+                            Sudah dibayar
+                          </Badge>
+                        ) : isReceiptOverdue(transaction, today) ? (
+                          <Badge variant="destructive">
+                            <Clock aria-hidden="true" />
+                            Terlambat
+                          </Badge>
+                        ) : (
+                          <Badge variant="warning">
+                            <Clock aria-hidden="true" />
+                            Belum dibayar
+                          </Badge>
+                        )}
+                        {!transaction.isPaid && transaction.dueDate && (
+                          <span
+                            className={`text-[11px] tabular-nums ${
+                              isReceiptOverdue(transaction, today)
+                                ? "font-medium text-destructive"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            Tempo: {formatDate(transaction.dueDate)}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">
                       {formatRupiah(transaction.total)}

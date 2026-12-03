@@ -24,6 +24,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
         <p className="text-muted-foreground">
           {formatDate(receipt.date)}
           {receipt.receiptNumber ? ` · No. ${receipt.receiptNumber}` : ""}
+          {receipt.dueDate ? ` · Jatuh tempo ${formatDate(receipt.dueDate)}` : ""}
         </p>
       </header>
       <section aria-labelledby="barang">

@@ -216,6 +216,7 @@ model Receipt {
   supplierName      String
   receiptNumber     String?
   receiptDate       DateTime      @db.Date
+  dueDate           DateTime?     @db.Date
   status            ReceiptStatus @default(NEEDS_REVIEW)
   total             Decimal       @db.Decimal(18, 2)
   discount          Decimal       @default(0) @db.Decimal(18, 2)

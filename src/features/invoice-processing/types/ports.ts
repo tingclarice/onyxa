@@ -14,6 +14,7 @@ export interface SavedReceiptRecord {
   supplierName: string;
   receiptNumber: string | null;
   receiptDate: string;
+  dueDate: string | null;
   total: number;
   discount: number;
   tax: number;

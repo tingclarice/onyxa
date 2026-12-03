@@ -18,7 +18,7 @@ export async function listReceiptsForBusiness(
       orderBy: [{ receiptDate: "desc" }, { id: "desc" }],
       skip,
       take: BATCH_SIZE,
-      select: { id: true, receiptNumber: true, receiptDate: true, supplierName: true, status: true, paidAt: true, total: true },
+      select: { id: true, receiptNumber: true, receiptDate: true, dueDate: true, supplierName: true, status: true, paidAt: true, total: true },
     });
 
     for (const row of rows) {
@@ -26,6 +26,7 @@ export async function listReceiptsForBusiness(
         id: row.id,
         receiptNumber: row.receiptNumber ?? null,
         date: row.receiptDate.toISOString().slice(0, 10),
+        dueDate: row.dueDate ? row.dueDate.toISOString().slice(0, 10) : null,
         supplierName: row.supplierName,
         status: row.status === "SAVED" ? "saved" : "needs-check",
         isPaid: row.paidAt !== null,
@@ -44,7 +45,7 @@ export async function findTransactionForBusiness(
   const row = await db.receipt.findUnique({
     where: { businessId_id: { businessId, id } },
     select: {
-      supplierName: true, receiptNumber: true, receiptDate: true, discount: true,
+      supplierName: true, receiptNumber: true, receiptDate: true, dueDate: true, discount: true,
       tax: true, shippingFee: true, serviceFee: true, notes: true, total: true, imageUrl: true,
     },
   });
@@ -79,6 +80,7 @@ export async function findTransactionForBusiness(
     supplierName: row.supplierName,
     receiptNumber: row.receiptNumber ?? null,
     date: row.receiptDate.toISOString().slice(0, 10),
+    dueDate: row.dueDate ? row.dueDate.toISOString().slice(0, 10) : null,
     discount: Number(row.discount),
     tax: Number(row.tax ?? 0),
     shippingFee: Number(row.shippingFee ?? 0),

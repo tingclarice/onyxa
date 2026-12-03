@@ -62,6 +62,9 @@ export const ScanReceiptSchema = z.object({
   date: z.union([z.iso.date(), z.literal("")], {
     error: "Tanggal nota belum benar.",
   }),
+  due_date: z.union([z.iso.date(), z.literal("")], {
+    error: "Tanggal jatuh tempo belum benar.",
+  }).optional(),
   items: z
     .array(ScanReceiptItemSchema, { error: "Daftar barang belum benar." })
     .min(1, { error: "Tambahkan setidaknya satu barang." }),

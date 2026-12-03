@@ -115,6 +115,7 @@ export async function createSavedReceipt(
     supplierName: string;
     receiptNumber: string | null;
     receiptDate: string;
+    dueDate: string | null;
     total: number;
     discount: number;
     tax: number;
@@ -140,6 +141,7 @@ export async function createSavedReceipt(
       receiptNumber: receipt.receiptNumber,
       // Receipt dates are calendar days (YYYY-MM-DD), stored as a DATE column.
       receiptDate,
+      dueDate: receipt.dueDate ? new Date(`${receipt.dueDate}T00:00:00.000Z`) : null,
       status: "SAVED",
       total: receipt.total,
       discount: receipt.discount,
