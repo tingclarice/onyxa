@@ -11,7 +11,10 @@ const receipt: TransactionDetail = {
   imageUrl: null,
 };
 mock.module(new URL("./actions.ts", import.meta.url).href, {
-  namedExports: { payTransactionAction: mock.fn(async () => ({ ok: true })) },
+  namedExports: {
+    payTransactionAction: mock.fn(async () => ({ ok: true })),
+    updateTransactionSupplierAction: mock.fn(async () => ({ ok: true, supplierName: "Pasar Baru" })),
+  },
 });
 mock.module("next/navigation", { namedExports: {
   useRouter: () => ({}),
@@ -22,6 +25,7 @@ mock.module("@/features/invoice-processing/ui/queries", {
   namedExports: {
     getActiveBusinessTransaction: async (requested: string) => requested === id ? receipt : null,
     getActiveBusinessTransactions: async () => [],
+    getActiveReceiptSuppliers: async () => [{ id: "sup-1", name: "Pasar" }],
     getMyScanDrafts: async () => ({ drafts: Promise.resolve(currentDrafts), memberId: "m1" }),
   },
 });
@@ -50,6 +54,7 @@ test("detail shows purchased items, discounts, final total and the available rec
   const { default: Page } = await import("@/app/(authenticated)/transaksi/[id]/page");
   const params = Promise.resolve({ id });
   const manual = renderToStaticMarkup(await Page({ params }));
+  assert.match(manual, /Edit pemasok/);
   assert.match(manual, /Roti/);
   assert.match(manual, /RT TWR/);
   assert.match(manual, /Potongan seluruh nota/);

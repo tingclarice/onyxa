@@ -3,7 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
-import { getActiveBusinessTransaction } from "@/features/invoice-processing/ui/queries";
+import {
+  getActiveBusinessTransaction,
+  getActiveReceiptSuppliers,
+} from "@/features/invoice-processing/ui/queries";
+import { TransactionSupplierEditor } from "@/features/invoice-processing/ui/transaction-supplier-editor";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const instant = false;
@@ -11,7 +15,10 @@ export const instant = false;
 export default async function TransactionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const receipt = await getActiveBusinessTransaction(id);
+  const [receipt, suppliers] = await Promise.all([
+    getActiveBusinessTransaction(id),
+    getActiveReceiptSuppliers(),
+  ]);
   if (!receipt) notFound();
 
   return (
@@ -20,7 +27,11 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
         <Link href="/transaksi" className="inline-flex min-h-11 items-center gap-2 text-muted-foreground hover:text-foreground">
           <ArrowLeft aria-hidden="true" className="size-4" /> Kembali ke transaksi
         </Link>
-        <h1 className="break-words text-2xl font-bold sm:text-3xl">{receipt.supplierName}</h1>
+        <TransactionSupplierEditor
+          receiptId={id}
+          supplierName={receipt.supplierName}
+          suppliers={suppliers}
+        />
         <p className="text-muted-foreground">{formatDate(receipt.date)}</p>
       </header>
       <section aria-labelledby="barang">

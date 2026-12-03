@@ -18,9 +18,12 @@ mock.module("@/features/inventory-intelligence/ui/queries", { namedExports: {
 } });
 mock.module("@/features/procurement-pricing/ui/queries", { namedExports: { getActiveBusinessItemPriceDetail: dashboard } });
 mock.module("@/features/inventory-intelligence/ui/delete-item-button", { namedExports: { DeleteItemButton: () => null } });
-mock.module("@/features/invoice-processing/ui/queries", { namedExports: { getActiveBusinessTransaction: async () => ({
-  supplierName: "Pasar", date: "2026-11-22", total: 10, subtotal: 10, discount: 0, lines: [], imageUrl: null,
-}) } });
+mock.module("@/features/invoice-processing/ui/queries", { namedExports: {
+  getActiveBusinessTransaction: async () => ({
+    supplierName: "Pasar", date: "2026-11-22", total: 10, subtotal: 10, discount: 0, lines: [], imageUrl: null,
+  }),
+  getActiveReceiptSuppliers: async () => [],
+} });
 
 test("staff navigation and direct routes enforce dashboard and item restrictions while allowing transaction details", async () => {
   const { AppNavigation } = await import("@/components/app-navigation");

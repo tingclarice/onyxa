@@ -1,9 +1,24 @@
+import { z } from "zod";
+
 export type TransactionStatus = "needs-check" | "saved";
 
 export class TransactionError extends Error {}
 
 export type PayTransactionResult =
   | { ok: true }
+  | { ok: false; message: string };
+
+export const UpdateTransactionSupplierInputSchema = z.object({
+  receiptId: z.uuid({ error: "ID nota tidak valid." }),
+  supplierName: z
+    .string({ error: "Nama pemasok harus diisi." })
+    .trim()
+    .min(1, { error: "Nama pemasok harus diisi." })
+    .max(200, { error: "Nama pemasok terlalu panjang." }),
+});
+
+export type UpdateTransactionSupplierResult =
+  | { ok: true; supplierName: string }
   | { ok: false; message: string };
 
 export interface ReceiptTransaction {

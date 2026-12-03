@@ -103,3 +103,30 @@ export async function markReceiptPaidForBusiness(
   });
   return "paid";
 }
+
+export async function updateReceiptSupplierForBusiness(
+  businessId: string,
+  id: string,
+  supplierName: string,
+  nameKey: string,
+  db: DatabaseClient = getPrisma(),
+): Promise<{ supplierName: string } | null> {
+  const existing = await db.receipt.findUnique({
+    where: { businessId_id: { businessId, id } },
+    select: { id: true },
+  });
+  if (!existing) return null;
+
+  const supplier = await db.supplier.upsert({
+    where: { businessId_nameKey: { businessId, nameKey } },
+    create: { businessId, name: supplierName, nameKey },
+    update: { archivedAt: null },
+    select: { id: true, name: true },
+  });
+
+  await db.receipt.update({
+    where: { businessId_id: { businessId, id } },
+    data: { supplierId: supplier.id, supplierName: supplier.name },
+  });
+  return { supplierName: supplier.name };
+}

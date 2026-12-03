@@ -9,9 +9,17 @@ import type {
   ScanReceiptActionResult,
 } from "../types/scan";
 import { ReceiptDiscountError, ReceiptDraftError, ScanReceiptError } from "../types/scan";
-import { TransactionError, type PayTransactionResult } from "../types/transactions";
+import {
+  TransactionError,
+  UpdateTransactionSupplierInputSchema,
+  type PayTransactionResult,
+  type UpdateTransactionSupplierResult,
+} from "../types/transactions";
 import { confirmReceipt, deleteScanDraft, extractAndStoreDraft } from "../services/receipt-draft-service";
-import { payBusinessTransaction } from "../services/transaction-service";
+import {
+  payBusinessTransaction,
+  updateBusinessTransactionSupplier,
+} from "../services/transaction-service";
 
 export async function scanReceiptAction(
   imageUrl?: unknown,
@@ -156,4 +164,43 @@ export async function payTransactionAction(
   revalidatePath("/transaksi");
   revalidatePath(`/transaksi/${id}`);
   return { ok: true };
+}
+
+export async function updateTransactionSupplierAction(
+  input: unknown,
+): Promise<UpdateTransactionSupplierResult> {
+  await requireUser();
+  const { membership } = await requireActiveBusiness();
+
+  const parsed = UpdateTransactionSupplierInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Data pemasok tidak valid.",
+    };
+  }
+
+  let updated: { supplierName: string };
+  try {
+    updated = await updateBusinessTransactionSupplier(
+      membership.businessId,
+      parsed.data.receiptId,
+      parsed.data.supplierName,
+    );
+  } catch (error) {
+    if (error instanceof TransactionError) {
+      return { ok: false, message: error.message };
+    }
+    console.error("[receipt] update supplier failed");
+    return {
+      ok: false,
+      message: "Nama pemasok belum bisa diperbarui. Coba lagi.",
+    };
+  }
+
+  revalidatePath("/transaksi");
+  revalidatePath(`/transaksi/${parsed.data.receiptId}`);
+  revalidatePath("/barang");
+  revalidatePath("/beranda");
+  return { ok: true, supplierName: updated.supplierName };
 }
