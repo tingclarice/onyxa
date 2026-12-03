@@ -26,20 +26,22 @@ export default async function BerandaPage({ searchParams }: PageProps<"/beranda"
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 md:py-10">
       <header className="relative">
-        <div className="flex flex-wrap items-start justify-between gap-3 pr-14">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Beranda</h1>
             <p className="text-muted-foreground">{active.business.name}{label && ` · ${label}`}</p>
           </div>
-          {data && (
-            <ReportExportControls
-              period={period}
-              businessName={active.business.name}
-              defaultRecipientEmail={active.email}
-            />
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {data && (
+              <ReportExportControls
+                period={period}
+                businessName={active.business.name}
+                defaultRecipientEmail={active.email}
+              />
+            )}
+            <DashboardPeriodFilter key={`${custom}-${period.start}-${period.end}`} period={period} error={error} custom={custom} />
+          </div>
         </div>
-        <DashboardPeriodFilter key={`${custom}-${period.start}-${period.end}`} period={period} error={error} custom={custom} />
       </header>
       {data && (
         <>

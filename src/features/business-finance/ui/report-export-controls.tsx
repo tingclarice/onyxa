@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
-import { ChevronDown, Download, FileSpreadsheet, FileText, Mail } from "lucide-react";
+import { Download, FileSpreadsheet, FileText, LoaderCircle, Mail } from "lucide-react";
 import { Dialog, DropdownMenu } from "radix-ui";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -90,18 +90,22 @@ export function ReportExportControls({
     : "Export";
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="icon-lg"
+            aria-label={exportLabel}
+            title={exportLabel}
             disabled={exportPending || emailPending}
           >
-            <Download aria-hidden="true" />
-            {exportLabel}
-            <ChevronDown aria-hidden="true" className="opacity-70" />
+            {exportPending ? (
+              <LoaderCircle aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Download aria-hidden="true" />
+            )}
           </Button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
@@ -137,9 +141,15 @@ export function ReportExportControls({
         }}
       >
         <Dialog.Trigger asChild>
-          <Button type="button" variant="outline" size="sm" disabled={exportPending}>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            aria-label="Kirim Email"
+            title="Kirim Email"
+            disabled={exportPending}
+          >
             <Mail aria-hidden="true" />
-            Kirim Email
           </Button>
         </Dialog.Trigger>
         <Dialog.Portal>
@@ -225,6 +235,6 @@ export function ReportExportControls({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    </div>
+    </>
   );
 }
