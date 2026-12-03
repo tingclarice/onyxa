@@ -295,3 +295,35 @@ test("rejects inline current_stock_before when line unit cannot convert to item 
   );
   assert.equal(savedReceipts.length, 0);
 });
+
+test("saves tax, shipping fee, service fee, receipt number, notes, and paid status", async () => {
+  const { receipt } = receiptWith([line("Gula", 2, "kg")]);
+  const now = new Date("2026-12-03T10:00:00.000Z");
+  await saveReviewedReceipt(
+    saver,
+    {
+      receipt: {
+        ...receipt,
+        receipt_number: "INV/2026/099",
+        discount: 200,
+        tax: 198,
+        shipping_fee: 5000,
+        service_fee: 1000,
+        notes: "Bayar tunai di toko",
+        is_paid: true,
+        total: 7998,
+      },
+    },
+    dependencies,
+    now,
+  );
+
+  assert.equal(savedReceipts.length, 1);
+  assert.equal(savedReceipts[0].receiptNumber, "INV/2026/099");
+  assert.equal(savedReceipts[0].tax, 198);
+  assert.equal(savedReceipts[0].shippingFee, 5000);
+  assert.equal(savedReceipts[0].serviceFee, 1000);
+  assert.equal(savedReceipts[0].notes, "Bayar tunai di toko");
+  assert.deepEqual(savedReceipts[0].paidAt, now);
+  assert.equal(savedReceipts[0].total, 7998);
+});

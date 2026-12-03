@@ -17,8 +17,13 @@ export interface ReceiptTransaction {
 
 export interface TransactionDetail {
   supplierName: string;
+  receiptNumber: string | null;
   date: string;
   discount: number;
+  tax: number;
+  shippingFee: number;
+  serviceFee: number;
+  notes: string | null;
   total: number;
   subtotal: number;
   imageUrl: string | null;

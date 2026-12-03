@@ -1,0 +1,7 @@
+BEGIN;
+ALTER TABLE "Receipt" ADD COLUMN "receiptNumber" TEXT;
+ALTER TABLE "Receipt" ADD COLUMN "notes" TEXT;
+ALTER TABLE "Receipt" ADD COLUMN "tax" DECIMAL(18,2) NOT NULL DEFAULT 0 CHECK ("tax" >= 0);
+ALTER TABLE "Receipt" ADD COLUMN "shippingFee" DECIMAL(18,2) NOT NULL DEFAULT 0 CHECK ("shippingFee" >= 0);
+ALTER TABLE "Receipt" ADD COLUMN "serviceFee" DECIMAL(18,2) NOT NULL DEFAULT 0 CHECK ("serviceFee" >= 0);
+COMMIT;

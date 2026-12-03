@@ -4,6 +4,7 @@ import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { cn } from "@/lib/utils";
+import { AmountOrPercentInput } from "./amount-or-percent-input";
 import { CatalogItemPicker } from "./catalog-item-picker";
 import { CurrencyInput } from "./currency-input";
 import {
@@ -113,9 +114,10 @@ function ReceiptItemRow({
       </div>
 
       <div className="grid min-w-0 items-end gap-3 sm:grid-cols-2">
-        <CurrencyInput
+        <AmountOrPercentInput
           label="Potongan barang"
           value={item.discount ?? 0}
+          baseAmount={item.line_total}
           error={errors?.discount}
           onValueChange={(discount) => onChange({ ...item, discount })}
         />

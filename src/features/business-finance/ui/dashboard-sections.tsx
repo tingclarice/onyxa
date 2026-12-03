@@ -23,16 +23,19 @@ export function MovementRanking({ items }: { items: Ranking[] }) {
     <div className="space-y-1 p-5"><h2 className="text-lg font-semibold">Peringkat pergerakan barang</h2>
       <p className="text-sm text-muted-foreground">Diurutkan dari jeda restock terpendek dalam periode yang dipilih. Cepat jika rata-rata 7 hari atau kurang.</p></div>
     <div className="overflow-x-auto"><table className="w-full min-w-[35rem] text-left text-sm">
-      <thead className="border-y bg-muted/50 text-muted-foreground"><tr>{["Nama barang","Total qty masuk","Total nominal","Rata-rata restock","Status"].map((label) =>
+      <thead className="border-y bg-muted/50 text-muted-foreground"><tr>
+        <th scope="col" className="w-10 px-2 py-3 text-center font-medium">No.</th>
+        {["Nama barang","Total qty masuk","Total nominal","Rata-rata restock","Status"].map((label) =>
         <th key={label} scope="col" className="px-4 py-3 font-medium">{label}</th>)}</tr></thead>
-      <tbody className="divide-y">{items.map((item) => <tr key={item.key}>
+      <tbody className="divide-y">{items.map((item, index) => <tr key={item.key}>
+        <td className="w-10 px-2 py-3 text-center text-xs text-muted-foreground tabular-nums">{index + 1}</td>
         <th scope="row" className="px-4 py-3 font-medium">{item.name}</th>
         <td className="px-4 py-3">{item.quantities.map(([unit, qty]) => number.format(qty) + " " + unit).join(" + ")}</td>
         <td className="px-4 py-3 tabular-nums">{formatRupiah(item.amount)}</td>
         <td className="px-4 py-3">{item.interval === null ? "—" : number.format(item.interval) + " hari"}</td>
         <td className="px-4 py-3">{item.status}</td>
       </tr>)}
-      {!items.length && <tr><td colSpan={5} className="p-5 text-muted-foreground">Belum ada barang dari nota pada periode ini.</td></tr>}</tbody>
+      {!items.length && <tr><td colSpan={6} className="p-5 text-muted-foreground">Belum ada barang dari nota pada periode ini.</td></tr>}</tbody>
     </table></div>
   </section>;
 }

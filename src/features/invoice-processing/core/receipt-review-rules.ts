@@ -63,12 +63,52 @@ export function getReceiptDiscountError(subtotal: number, discount = 0): string 
   if (discount > Math.max(0, subtotal)) return "Potongan nota melebihi subtotal barang.";
 }
 
+export interface ReceiptCharges {
+  tax?: number;
+  shipping_fee?: number;
+  service_fee?: number;
+}
+
 export function hasDiscount(receipt: ScanReceipt): boolean {
   return Boolean(receipt.discount || receipt.items.some((item) => item.discount));
 }
 
-export function calculateReceiptTotal(items: ScanReceiptItem[], discount = 0): number {
-  return (Math.round(sumLineTotals(items) * 100) - Math.round(discount * 100)) / 100;
+export function hasReceiptAdjustments(receipt: ScanReceipt): boolean {
+  return Boolean(
+    hasDiscount(receipt) ||
+      receipt.tax ||
+      receipt.shipping_fee ||
+      receipt.service_fee,
+  );
+}
+
+export function calculateReceiptTotal(
+  items: ScanReceiptItem[],
+  discount = 0,
+  charges: ReceiptCharges = {},
+): number {
+  const subtotalCents = Math.round(sumLineTotals(items) * 100);
+  const discountCents = Math.round(discount * 100);
+  const taxCents = Math.round((charges.tax ?? 0) * 100);
+  const shippingCents = Math.round((charges.shipping_fee ?? 0) * 100);
+  const serviceCents = Math.round((charges.service_fee ?? 0) * 100);
+  return (subtotalCents - discountCents + taxCents + shippingCents + serviceCents) / 100;
+}
+
+/** Converts a percentage of a base amount to integer Rupiah. */
+export function calculatePercentAmount(base: number, percent: number): number {
+  if (!Number.isFinite(base) || !Number.isFinite(percent) || base <= 0 || percent <= 0) {
+    return 0;
+  }
+  return Math.round((base * percent) / 100);
+}
+
+/** Converts a monetary amount back to a percentage (2 decimals) of a base amount. */
+export function calculateAmountPercent(base: number, amount: number): number {
+  if (!Number.isFinite(base) || !Number.isFinite(amount) || base <= 0 || amount <= 0) {
+    return 0;
+  }
+  return Math.round((amount / base) * 10000) / 100;
 }
 
 /** Subtotal after line discounts, before the whole-receipt discount. */
@@ -82,7 +122,13 @@ export function sumLineTotals(items: ScanReceiptItem[]): number {
 
 /** True when the lines do not add up to the total printed on the receipt. */
 export function hasTotalMismatch(receipt: ScanReceipt): boolean {
-  return calculateReceiptTotal(receipt.items, receipt.discount) !== receipt.total;
+  return (
+    calculateReceiptTotal(receipt.items, receipt.discount, {
+      tax: receipt.tax,
+      shipping_fee: receipt.shipping_fee,
+      service_fee: receipt.service_fee,
+    }) !== receipt.total
+  );
 }
 
 /** True when all required header and item fields are filled with valid values. */

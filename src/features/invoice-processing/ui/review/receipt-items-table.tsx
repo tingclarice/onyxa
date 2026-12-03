@@ -91,6 +91,9 @@ export function ReceiptItemsTable({
         <caption className="sr-only">Daftar barang di nota</caption>
         <thead className="border-b bg-muted/50 text-muted-foreground">
           <tr>
+            <th scope="col" className="w-10 px-2 py-3 text-center font-medium">
+              No.
+            </th>
             <th scope="col" className="px-3 py-3 font-medium sm:px-4">
               Barang
             </th>
@@ -132,6 +135,9 @@ export function ReceiptItemsTable({
                   hasRowError && "bg-destructive/5",
                 )}
               >
+                <td className="w-10 px-2 py-3 text-center text-xs text-muted-foreground tabular-nums">
+                  {index + 1}
+                </td>
                 <td className="min-w-44 px-3 py-3 sm:px-4">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">

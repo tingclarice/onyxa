@@ -21,7 +21,10 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           <ArrowLeft aria-hidden="true" className="size-4" /> Kembali ke transaksi
         </Link>
         <h1 className="break-words text-2xl font-bold sm:text-3xl">{receipt.supplierName}</h1>
-        <p className="text-muted-foreground">{formatDate(receipt.date)}</p>
+        <p className="text-muted-foreground">
+          {formatDate(receipt.date)}
+          {receipt.receiptNumber ? ` · No. ${receipt.receiptNumber}` : ""}
+        </p>
       </header>
       <section aria-labelledby="barang">
         <h2 id="barang" className="mb-3 text-lg font-semibold">Barang yang dibeli</h2>
@@ -29,6 +32,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           <table className="w-full text-left text-sm tabular-nums">
             <thead className="border-b bg-muted/50">
               <tr>
+                <th scope="col" className="w-10 px-2 py-3 text-center">No.</th>
                 <th scope="col" className="p-3">Barang</th>
                 <th scope="col" className="p-3">Jumlah</th>
                 <th scope="col" className="p-3 text-right">Harga satuan</th>
@@ -37,8 +41,9 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
               </tr>
             </thead>
             <tbody className="divide-y">
-              {receipt.lines.map((line) => (
+              {receipt.lines.map((line, index) => (
                 <tr key={line.position}>
+                  <td className="w-10 px-2 py-3 text-center text-xs text-muted-foreground tabular-nums">{index + 1}</td>
                   <th scope="row" className="p-3 font-medium">
                     {line.name}
                     {line.printedName && line.printedName !== line.name && (
@@ -57,8 +62,22 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
         <dl className="ml-auto mt-5 max-w-sm space-y-2 tabular-nums">
           <div className="flex justify-between gap-4"><dt>Subtotal barang</dt><dd>{formatRupiah(receipt.subtotal)}</dd></div>
           <div className="flex justify-between gap-4"><dt>Potongan seluruh nota</dt><dd>{formatRupiah(receipt.discount)}</dd></div>
+          {receipt.tax > 0 && (
+            <div className="flex justify-between gap-4"><dt>Pajak / PPN</dt><dd>{formatRupiah(receipt.tax)}</dd></div>
+          )}
+          {receipt.shippingFee > 0 && (
+            <div className="flex justify-between gap-4"><dt>Biaya pengiriman</dt><dd>{formatRupiah(receipt.shippingFee)}</dd></div>
+          )}
+          {receipt.serviceFee > 0 && (
+            <div className="flex justify-between gap-4"><dt>Biaya layanan / pemesanan</dt><dd>{formatRupiah(receipt.serviceFee)}</dd></div>
+          )}
           <div className="flex justify-between gap-4 border-t pt-3 text-lg font-bold"><dt>Total bayar</dt><dd>{formatRupiah(receipt.total)}</dd></div>
         </dl>
+        {receipt.notes && (
+          <p className="mt-4 rounded-xl border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">Catatan:</span> {receipt.notes}
+          </p>
+        )}
       </section>
       {receipt.imageUrl && (
         <section aria-labelledby="foto">

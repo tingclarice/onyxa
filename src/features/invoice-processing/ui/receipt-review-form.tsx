@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Check, CircleAlert, LoaderCircle, Plus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
+import { AmountOrPercentInput } from "./review/amount-or-percent-input";
 import { ConfidenceField } from "./review/confidence-field";
 import { CurrencyInput } from "./review/currency-input";
 import { ReceiptItemRow } from "./review/receipt-item-row";
@@ -20,6 +21,7 @@ import { ReceiptItemsTable } from "./review/receipt-items-table";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { ImageUploadButton } from "@/components/ui/image-upload-button";
+import { Input } from "@/components/ui/input";
 import { readUploadedReceipt } from "./use-scan-receipt";
 import { saveReceiptAction } from "./actions";
 import {
@@ -27,13 +29,14 @@ import {
   countFieldsNeedingReview,
   createEmptyReceiptItem,
   getReceiptDiscountError,
-  hasDiscount,
+  hasReceiptAdjustments,
   hasTotalMismatch,
   hasUnsavedItemDraft,
   isReceiptComplete,
   sumLineTotals,
   syncReceiptItemTotals,
   validateDraftReceiptItem,
+  type ReceiptCharges,
   type ReceiptItemFieldErrors,
 } from "../core/receipt-review-rules";
 import {
@@ -96,8 +99,13 @@ export function ReceiptReviewForm({ manual, draft, catalog }: { manual: boolean;
   // Instant on-screen checks, recalculated on every keystroke (rules live in core/).
   const receiptForChecks = { ...receipt, items };
   const itemsTotal = sumLineTotals(items);
-  const discounted = hasDiscount(receiptForChecks);
-  const calculatedTotal = calculateReceiptTotal(items, receipt.discount);
+  const currentCharges: ReceiptCharges = {
+    tax: receipt.tax ?? 0,
+    shipping_fee: receipt.shipping_fee ?? 0,
+    service_fee: receipt.service_fee ?? 0,
+  };
+  const hasAdjustments = hasReceiptAdjustments(receiptForChecks);
+  const calculatedTotal = calculateReceiptTotal(items, receipt.discount, currentCharges);
   const discountError = getReceiptDiscountError(itemsTotal, receipt.discount);
   const invalidDiscount = Boolean(discountError || items.some((item) => Boolean(validateDraftReceiptItem(item).discount)));
   const totalMismatch = hasTotalMismatch(receiptForChecks);
@@ -189,10 +197,25 @@ export function ReceiptReviewForm({ manual, draft, catalog }: { manual: boolean;
     }
   }
 
-  function updatePayableTotal(nextItems: ScanReceiptItem[], discount = 0) {
-    const nextTotal = calculateReceiptTotal(nextItems, discount);
-    if (discounted || discount || nextItems.some((item) => item.discount) ||
-        receipt.total === 0 || receipt.total === calculatedTotal) {
+  function updatePayableTotal(
+    nextItems: ScanReceiptItem[],
+    discount = receipt.discount ?? 0,
+    nextCharges: ReceiptCharges = currentCharges,
+  ) {
+    const nextTotal = calculateReceiptTotal(nextItems, discount, nextCharges);
+    const hasNextAdjustments = Boolean(
+      discount ||
+        nextCharges.tax ||
+        nextCharges.shipping_fee ||
+        nextCharges.service_fee ||
+        nextItems.some((item) => item.discount),
+    );
+    if (
+      hasAdjustments ||
+      hasNextAdjustments ||
+      receipt.total === 0 ||
+      receipt.total === calculatedTotal
+    ) {
       setValue("total", Math.max(0, nextTotal), { shouldDirty: true, shouldValidate: true });
     }
   }
@@ -363,13 +386,31 @@ export function ReceiptReviewForm({ manual, draft, catalog }: { manual: boolean;
                 error={errors.supplier_name?.message}
                 {...register("supplier_name")}
               />
-              <ConfidenceField
-                type="date"
-                label="Tanggal nota"
-                confidence={receipt.overall_confidence}
-                error={errors.date?.message}
-                {...register("date")}
-              />
+              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                <ConfidenceField
+                  type="date"
+                  label="Tanggal nota"
+                  confidence={receipt.overall_confidence}
+                  error={errors.date?.message}
+                  {...register("date")}
+                />
+                <div className="min-w-0 space-y-2">
+                  <label htmlFor="receipt-number" className="block text-base font-medium">
+                    Nomor nota (opsional)
+                  </label>
+                  <Input
+                    id="receipt-number"
+                    placeholder="Contoh: INV/2026/001"
+                    aria-invalid={Boolean(errors.receipt_number) || undefined}
+                    {...register("receipt_number")}
+                  />
+                  {errors.receipt_number?.message && (
+                    <p className="text-sm font-medium text-destructive">
+                      {errors.receipt_number.message}
+                    </p>
+                  )}
+                </div>
+              </div>
             </section>
 
             <section aria-labelledby="items-title" className="space-y-4">
@@ -487,17 +528,59 @@ export function ReceiptReviewForm({ manual, draft, catalog }: { manual: boolean;
                 <span>Subtotal barang</span>
                 <span className="tabular-nums">{formatRupiah(itemsTotal)}</span>
               </div>
-              <CurrencyInput
-                label="Potongan seluruh nota"
-                value={receipt.discount ?? 0}
-                error={discountError ?? errors.discount?.message}
-                onValueChange={(discount) => {
-                  setValue("discount", discount, { shouldDirty: true, shouldValidate: true });
-                  updatePayableTotal(items, discount);
-                }}
-              />
-              {discounted ? (
-                <div className="flex justify-between gap-3 text-lg font-semibold" aria-live="polite">
+              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                <AmountOrPercentInput
+                  label="Potongan seluruh nota"
+                  value={receipt.discount ?? 0}
+                  baseAmount={itemsTotal}
+                  error={discountError ?? errors.discount?.message}
+                  onValueChange={(discount) => {
+                    setValue("discount", discount, { shouldDirty: true, shouldValidate: true });
+                    updatePayableTotal(items, discount, currentCharges);
+                  }}
+                />
+                <AmountOrPercentInput
+                  label="Pajak / PPN"
+                  value={receipt.tax ?? 0}
+                  baseAmount={Math.max(0, itemsTotal - (receipt.discount ?? 0))}
+                  error={errors.tax?.message}
+                  onValueChange={(tax) => {
+                    setValue("tax", tax, { shouldDirty: true, shouldValidate: true });
+                    updatePayableTotal(items, receipt.discount ?? 0, {
+                      ...currentCharges,
+                      tax,
+                    });
+                  }}
+                />
+              </div>
+              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                <CurrencyInput
+                  label="Biaya pengiriman / ongkir"
+                  value={receipt.shipping_fee ?? 0}
+                  error={errors.shipping_fee?.message}
+                  onValueChange={(shipping_fee) => {
+                    setValue("shipping_fee", shipping_fee, { shouldDirty: true, shouldValidate: true });
+                    updatePayableTotal(items, receipt.discount ?? 0, {
+                      ...currentCharges,
+                      shipping_fee,
+                    });
+                  }}
+                />
+                <CurrencyInput
+                  label="Biaya layanan / pemesanan"
+                  value={receipt.service_fee ?? 0}
+                  error={errors.service_fee?.message}
+                  onValueChange={(service_fee) => {
+                    setValue("service_fee", service_fee, { shouldDirty: true, shouldValidate: true });
+                    updatePayableTotal(items, receipt.discount ?? 0, {
+                      ...currentCharges,
+                      service_fee,
+                    });
+                  }}
+                />
+              </div>
+              {hasAdjustments ? (
+                <div className="flex justify-between gap-3 border-t pt-3 text-lg font-semibold" aria-live="polite">
                   <span>Total bayar</span>
                   <span className="tabular-nums">{invalidDiscount ? "—" : formatRupiah(calculatedTotal)}</span>
                 </div>
@@ -516,6 +599,30 @@ export function ReceiptReviewForm({ manual, draft, catalog }: { manual: boolean;
                   Total dari rincian barang {formatRupiah(calculatedTotal)} berbeda dengan total nota {formatRupiah(receipt.total)}.
                 </p>
               )}
+              <div className="min-w-0 space-y-2 border-t pt-4">
+                <label htmlFor="receipt-notes" className="block text-base font-medium">
+                  Catatan nota (opsional)
+                </label>
+                <Input
+                  id="receipt-notes"
+                  placeholder="Mis. transfer BCA, jatuh tempo 7 hari, atau catatan pengiriman"
+                  aria-invalid={Boolean(errors.notes) || undefined}
+                  {...register("notes")}
+                />
+                {errors.notes?.message && (
+                  <p className="text-sm font-medium text-destructive">
+                    {errors.notes.message}
+                  </p>
+                )}
+              </div>
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  className="size-4 rounded border-input accent-primary"
+                  {...register("is_paid")}
+                />
+                <span>Nota ini sudah dibayar (lunas)</span>
+              </label>
             </section>
           </section>
         </div>

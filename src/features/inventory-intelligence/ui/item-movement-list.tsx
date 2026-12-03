@@ -35,14 +35,16 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
           <caption className="sr-only">Katalog barang usaha aktif</caption>
           <thead className="border-b bg-muted/50 text-muted-foreground">
             <tr>
+              <th scope="col" className="w-10 px-2 py-3 text-center font-medium">No.</th>
               {["Barang", "Pembelian terakhir", "Pergerakan", "Tren harga", "Aksi"].map((label) => (
                 <th key={label} scope="col" className="px-4 py-3 font-medium">{label}</th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y">
-            {visibleItems.map((item) => (
+            {visibleItems.map((item, index) => (
               <tr key={item.itemId} className="relative hover:bg-muted/35 focus-within:bg-muted/35">
+                <td className="w-10 px-2 py-4 text-center text-xs text-muted-foreground tabular-nums">{index + 1}</td>
                 <th scope="row" className="px-4 py-4 font-semibold">
                   {canOpenDetail ? <Link href={`/barang/${item.itemId}`}
                     className="after:absolute after:inset-0 hover:underline focus-visible:underline">
@@ -69,7 +71,7 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
               </tr>
             ))}
             {!visibleItems.length && (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+              <tr><td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
                 {items.length ? "Barang tidak ditemukan. Coba nama lain." : "Belum ada barang. Tambahkan barang atau simpan nota pembelian."}
               </td></tr>
             )}

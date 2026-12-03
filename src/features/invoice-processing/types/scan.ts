@@ -11,8 +11,11 @@ export const SUPPORTED_RECEIPT_IMAGE_TYPES = [
 export type ReceiptImageMimeType =
   (typeof SUPPORTED_RECEIPT_IMAGE_TYPES)[number];
 
-const discountAmount = z.number().nonnegative("Potongan tidak boleh negatif.")
-  .multipleOf(0.01, "Gunakan maksimal dua angka desimal.").optional();
+const nonNegativeMoney = (label: string) =>
+  z.number().nonnegative(`${label} tidak boleh negatif.`)
+    .multipleOf(0.01, "Gunakan maksimal dua angka desimal.").optional();
+
+const discountAmount = nonNegativeMoney("Potongan");
 
 export const ScanReceiptItemSchema = z.object({
   discount: discountAmount,
@@ -46,7 +49,13 @@ export const ScanReceiptItemSchema = z.object({
 });
 
 export const ScanReceiptSchema = z.object({
+  receipt_number: z.string().trim().max(100, "Nomor nota maksimal 100 karakter.").optional(),
   discount: discountAmount,
+  tax: nonNegativeMoney("Pajak"),
+  shipping_fee: nonNegativeMoney("Biaya pengiriman"),
+  service_fee: nonNegativeMoney("Biaya layanan"),
+  notes: z.string().trim().max(500, "Catatan maksimal 500 karakter.").optional(),
+  is_paid: z.boolean().optional(),
   supplier_name: z
     .string({ error: "Nama pemasok harus diisi." })
     .min(1, { error: "Nama pemasok harus diisi." }),

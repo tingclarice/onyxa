@@ -209,6 +209,7 @@ function PriceTrendSection({
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <th scope="col" className="w-9 pb-2.5 pr-2 text-center">No.</th>
               <th className="pb-2.5 pr-4">Tanggal</th>
               <th className="pb-2.5 pr-4">Supplier</th>
               <th className="pb-2.5 pr-4 text-right">Jumlah</th>
@@ -225,6 +226,9 @@ function PriceTrendSection({
               const isFirstEver = idx === series.length - 1;
               return (
                 <tr key={pt.receiptLineId} className="tabular-nums">
+                  <td className="w-9 py-3 pr-2 text-center text-xs text-muted-foreground">
+                    {idx + 1}
+                  </td>
                   <td className="py-3 pr-4 whitespace-nowrap">
                     {formatDate(pt.date)}
                   </td>

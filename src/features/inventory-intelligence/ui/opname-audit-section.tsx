@@ -49,6 +49,7 @@ export function OpnameAuditSection({
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
                 <tr>
+                  <th scope="col" className="w-10 px-2 py-2.5 text-center font-medium">No.</th>
                   <th className="px-4 py-2.5 font-medium">Periode</th>
                   <th className="px-4 py-2.5 font-medium">
                     <span className="inline-flex items-center gap-1">
@@ -107,11 +108,14 @@ export function OpnameAuditSection({
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {item.audits.map((audit) => (
+                {item.audits.map((audit, index) => (
                   <tr
                     key={`${audit.fromSnapshot.id}-${audit.toSnapshot.id}`}
                     className="align-top"
                   >
+                    <td className="w-10 px-2 py-3 text-center text-xs text-muted-foreground tabular-nums">
+                      {index + 1}
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <div className="font-medium">
                         {formatDate(audit.fromSnapshot.recordedAt.slice(0, 10))} –{" "}

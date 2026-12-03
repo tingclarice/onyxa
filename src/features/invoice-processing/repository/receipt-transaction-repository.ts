@@ -43,7 +43,8 @@ export async function findTransactionForBusiness(
   const row = await db.receipt.findUnique({
     where: { businessId_id: { businessId, id } },
     select: {
-      supplierName: true, receiptDate: true, discount: true, total: true, imageUrl: true,
+      supplierName: true, receiptNumber: true, receiptDate: true, discount: true,
+      tax: true, shippingFee: true, serviceFee: true, notes: true, total: true, imageUrl: true,
     },
   });
   if (!row) return null;
@@ -75,8 +76,13 @@ export async function findTransactionForBusiness(
   }
   return {
     supplierName: row.supplierName,
+    receiptNumber: row.receiptNumber ?? null,
     date: row.receiptDate.toISOString().slice(0, 10),
     discount: Number(row.discount),
+    tax: Number(row.tax ?? 0),
+    shippingFee: Number(row.shippingFee ?? 0),
+    serviceFee: Number(row.serviceFee ?? 0),
+    notes: row.notes ?? null,
     total: row.total.toNumber(),
     subtotal: lines.reduce((sum, line) => sum + Math.round(line.lineTotal * 100), 0) / 100,
     imageUrl: row.imageUrl,

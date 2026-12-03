@@ -20,16 +20,18 @@ export default async function PemasukanPage({ searchParams }: PageProps<"/pemasu
       <table className="w-full min-w-[35rem] text-left text-sm tabular-nums">
         <caption className="sr-only">Riwayat pencatatan pemasukan</caption>
         <thead className="border-b bg-muted/50 text-muted-foreground"><tr>
+          <th className="w-10 px-2 py-3 text-center font-medium" scope="col">No.</th>
           {["Tanggal", "Cash", "QRIS", "Jumlah setoran", "Dicatat oleh"].map((label) =>
             <th key={label} className="px-4 py-3 font-medium" scope="col">{label}</th>)}
         </tr></thead>
-        <tbody className="divide-y">{entries.map((entry) => <tr key={entry.id}>
+        <tbody className="divide-y">{entries.map((entry, index) => <tr key={entry.id}>
+          <td className="w-10 px-2 py-3 text-center text-xs text-muted-foreground tabular-nums">{index + 1}</td>
           <td className="px-4 py-3">{formatDate(entry.date)}</td>
           <td className="px-4 py-3">{formatRupiah(entry.cash)}</td>
           <td className="px-4 py-3">{formatRupiah(entry.qris)}</td>
           <td className="px-4 py-3 font-semibold">{formatRupiah(entry.cash + entry.qris)}</td>
           <td className="px-4 py-3">{entry.member}</td></tr>)}
-          {!entries.length && <tr><td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">Belum ada setoran di halaman ini.</td></tr>}
+          {!entries.length && <tr><td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">Belum ada setoran di halaman ini.</td></tr>}
         </tbody>
       </table>
     </div>

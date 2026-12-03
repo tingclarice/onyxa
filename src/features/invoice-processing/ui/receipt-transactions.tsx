@@ -244,6 +244,7 @@ export function ReceiptTransactions({ receipts }: { receipts: ReceiptTransaction
               <caption className="sr-only">Nota pembelian untuk bisnis aktif</caption>
               <thead className="border-b bg-muted/50 text-muted-foreground">
                 <tr>
+                  <th scope="col" className="w-10 px-2 py-3 text-center font-medium">No.</th>
                   <th scope="col" className="px-3 py-3 font-medium sm:px-5">Tanggal</th>
                   <th scope="col" className="px-3 py-3 font-medium sm:px-5">Pemasok</th>
                   <th scope="col" className="px-3 py-3 font-medium sm:px-5">Status</th>
@@ -252,8 +253,9 @@ export function ReceiptTransactions({ receipts }: { receipts: ReceiptTransaction
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {filteredTransactions.map((transaction) => (
+                {filteredTransactions.map((transaction, index) => (
                   <tr key={transaction.id} className="relative hover:bg-muted/40 focus-within:bg-muted/40">
+                    <td className="w-10 px-2 py-4 text-center text-xs text-muted-foreground tabular-nums">{index + 1}</td>
                     <td className="px-3 py-4 text-muted-foreground sm:px-5">{formatDate(transaction.date)}</td>
                     <td className="break-words px-3 py-4 sm:px-5">
                       <Link href={`/transaksi/${transaction.id}`}
