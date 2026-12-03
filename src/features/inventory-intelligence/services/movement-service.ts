@@ -6,6 +6,7 @@ import type {
   StockSnapshotRecord,
 } from "../types/inventory";
 import {
+  calculateAverageUnitPrice,
   calculateItemMovement,
   combineSameDayPurchases,
   compareByUrgency,
@@ -138,6 +139,7 @@ function toItemMovement(
     name: history.name,
     category: history.category,
     baseUnit: history.baseUnit,
+    averageUnitPrice: calculateAverageUnitPrice(restocks),
     lastPurchase: history.lastPurchase,
     status: calculateItemMovement(history, today, gracePercent),
     speedflow: calculateLiveSpeedflow(restocks, snapshots, now),

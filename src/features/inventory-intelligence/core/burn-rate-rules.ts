@@ -2,7 +2,22 @@ import type {
   ItemPurchase,
   ItemPurchaseHistory,
   MovementStatus,
+  RestockEvent,
 } from "../types/inventory";
+
+/** Weighted average purchase price per base unit across all saved restocks. */
+export function calculateAverageUnitPrice(restocks: RestockEvent[]): number | null {
+  let totalCost = 0;
+  let totalQty = 0;
+  for (const entry of restocks) {
+    if (entry.quantity > 0 && entry.lineTotal > 0) {
+      totalCost += entry.lineTotal;
+      totalQty += entry.quantity;
+    }
+  }
+  if (totalQty <= 0) return null;
+  return Math.round(totalCost / totalQty);
+}
 
 // How slowing items are detected (all pure calculations):
 //

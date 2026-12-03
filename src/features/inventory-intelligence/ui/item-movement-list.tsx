@@ -12,7 +12,7 @@ import { MovementBadge } from "./movement-badge";
 import { SpeedflowBadge } from "./speedflow-badge";
 import { describeMovement, unitLabel } from "./movement-format";
 
-type SortKey = "name" | "lastPurchase" | "movement";
+type SortKey = "name" | "averagePrice" | "lastPurchase" | "movement";
 type SortDir = "asc" | "desc";
 const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
@@ -44,6 +44,9 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
     const dir = sortDir === "asc" ? 1 : -1;
     list.sort((a, b) => {
       if (sortKey === "name") return a.name.localeCompare(b.name, "id-ID") * dir;
+      if (sortKey === "averagePrice") {
+        return ((a.averageUnitPrice ?? 0) - (b.averageUnitPrice ?? 0)) * dir;
+      }
       if (sortKey === "lastPurchase") {
         const aDate = a.lastPurchase?.date ?? "";
         const bDate = b.lastPurchase?.date ?? "";
@@ -116,6 +119,15 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
               <th scope="col" className="px-3 py-2.5">
                 <button
                   type="button"
+                  onClick={() => toggleSort("averagePrice")}
+                  className="inline-flex items-center gap-1 font-semibold uppercase tracking-wide hover:text-foreground"
+                >
+                  Harga rata-rata {renderSortIcon("averagePrice")}
+                </button>
+              </th>
+              <th scope="col" className="px-3 py-2.5">
+                <button
+                  type="button"
                   onClick={() => toggleSort("lastPurchase")}
                   className="inline-flex items-center gap-1 font-semibold uppercase tracking-wide hover:text-foreground"
                 >
@@ -146,6 +158,18 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
                   </Link> : item.name}
                   <div className="mt-0.5 text-xs font-normal text-muted-foreground">{unitLabel(item.baseUnit)}</div>
                 </th>
+                <td className="whitespace-nowrap px-3 py-2.5 font-medium tabular-nums">
+                  {item.averageUnitPrice != null ? (
+                    <span>
+                      {formatRupiah(item.averageUnitPrice)}{" "}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        / {unitLabel(item.baseUnit)}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </td>
                 <td className="px-3 py-2.5 tabular-nums">
                   {item.lastPurchase ? (
                     <>
@@ -165,7 +189,7 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
               </tr>
             ))}
             {!pageItems.length && (
-              <tr><td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+              <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
                 {items.length ? "Barang tidak ditemukan. Coba nama lain." : "Belum ada barang. Tambahkan barang atau simpan nota pembelian."}
               </td></tr>
             )}
@@ -173,7 +197,7 @@ export function ItemMovementList({ items, priceCells, canOpenDetail }: {
           {sortedItems.length > 0 && (
             <tfoot className="border-t-2 border-border bg-muted/50 text-xs font-semibold text-muted-foreground">
               <tr>
-                <td colSpan={6} className="px-3 py-2.5">
+                <td colSpan={7} className="px-3 py-2.5">
                   Total katalog: {sortedItems.length} barang
                 </td>
               </tr>
