@@ -1,7 +1,15 @@
 import { runInPostgresTransaction } from "@/lib/database-transaction";
 import { buildPeriodDashboard, businessDate, checkSettlementDate } from "../core/finance-rules";
 import { resolveDashboardPeriod } from "../core/dashboard-period";
-import { findFinanceMembership, listPeriodPurchases, listPeriodSettlements, listSettlementHistory, recordSettlement } from "../repository/finance-repository";
+import {
+  deleteSettlementForBusiness,
+  findFinanceMembership,
+  listPeriodPurchases,
+  listPeriodSettlements,
+  listSettlementHistory,
+  recordSettlement,
+  updateSettlementForBusiness,
+} from "../repository/finance-repository";
 import { SettlementError, settlementSchema, type DashboardFilter, type SettlementInput } from "../types/finance";
 
 export async function saveIncomeSettlement(businessId: string, userId: string, input: SettlementInput, now = new Date()) {
@@ -11,6 +19,35 @@ export async function saveIncomeSettlement(businessId: string, userId: string, i
     const member = await findFinanceMembership(businessId, userId, db);
     if (!member) throw new SettlementError("Akses ke usaha ini sudah berakhir.");
     if (!await recordSettlement(businessId, member.id, entry, db)) throw new SettlementError("Setoran ini sudah diproses. Muat ulang riwayat.");
+  });
+}
+
+export async function updateIncomeSettlement(
+  businessId: string,
+  userId: string,
+  input: SettlementInput,
+  now = new Date(),
+) {
+  const entry = settlementSchema.parse(input);
+  checkSettlementDate(entry.date, businessDate(now));
+  await runInPostgresTransaction(async (db) => {
+    const member = await findFinanceMembership(businessId, userId, db);
+    if (!member) throw new SettlementError("Akses ke usaha ini sudah berakhir.");
+    const updated = await updateSettlementForBusiness(businessId, entry, db);
+    if (!updated) throw new SettlementError("Setoran tidak ditemukan.");
+  });
+}
+
+export async function deleteIncomeSettlement(
+  businessId: string,
+  userId: string,
+  id: string,
+) {
+  await runInPostgresTransaction(async (db) => {
+    const member = await findFinanceMembership(businessId, userId, db);
+    if (!member) throw new SettlementError("Akses ke usaha ini sudah berakhir.");
+    const deleted = await deleteSettlementForBusiness(businessId, id, db);
+    if (!deleted) throw new SettlementError("Setoran tidak ditemukan.");
   });
 }
 

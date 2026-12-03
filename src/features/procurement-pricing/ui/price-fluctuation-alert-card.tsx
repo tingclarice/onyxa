@@ -25,7 +25,7 @@ export function PriceFluctuationAlertCard({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 id="price-alerts-title" className="text-lg font-semibold">
-            Fluktuasi Harga Supplier
+            Fluktuasi Harga Pemasok
           </h2>
           <p className="text-xs text-muted-foreground">
             Membandingkan harga beli terakhir terhadap pembelian sebelumnya (batas peringatan +{thresholdPercent}%)
@@ -40,7 +40,7 @@ export function PriceFluctuationAlertCard({
 
       {!enabled ? (
         <p className="text-sm leading-6 text-muted-foreground">
-          Peringatan kenaikan harga supplier sedang dimatikan.{" "}
+          Peringatan kenaikan harga pemasok sedang dimatikan.{" "}
           <Link
             href="/pengaturan"
             className="font-medium text-accent underline-offset-4 hover:underline"

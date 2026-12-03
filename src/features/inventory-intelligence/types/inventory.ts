@@ -184,6 +184,7 @@ export interface ItemMovement {
   itemId: string;
   name: string;
   baseUnit: BaseUnit;
+  averageUnitPrice?: number | null;
   lastPurchase: LastPurchaseDetails | null;
   fsn: FsnClassification;
   speedflow: SpeedflowResult;

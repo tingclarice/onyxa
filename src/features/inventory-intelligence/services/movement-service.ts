@@ -5,7 +5,11 @@ import type {
   RestockEvent,
   StockSnapshotRecord,
 } from "../types/inventory";
-import { combineSameDayPurchases, toLocalDateKey } from "../core/burn-rate-rules";
+import {
+  calculateAverageUnitPrice,
+  combineSameDayPurchases,
+  toLocalDateKey,
+} from "../core/burn-rate-rules";
 import {
   buildSegmentChain,
   calculateLiveSpeedflow,
@@ -120,11 +124,12 @@ function buildStoreItemMovements(
     now,
   );
 
-  const movements: ItemMovement[] = computed.map(({ history, speedflow }) => ({
+  const movements: ItemMovement[] = computed.map(({ history, restocks, speedflow }) => ({
     itemId: history.itemId,
     name: history.name,
     category: history.category,
     baseUnit: history.baseUnit,
+    averageUnitPrice: calculateAverageUnitPrice(restocks),
     lastPurchase: history.lastPurchase,
     speedflow,
     fsn: fsnByItem.get(history.itemId) ?? {

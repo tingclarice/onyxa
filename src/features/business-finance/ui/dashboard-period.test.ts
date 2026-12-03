@@ -5,6 +5,8 @@ import type { DashboardFilter } from "../types/finance";
 import { resolveDashboardPeriod } from "../core/dashboard-period";
 import { buildPeriodDashboard } from "../core/finance-rules";
 
+mock.module("server-only", {});
+
 mock.module("@/features/business-management/ui/queries", { namedExports: {
   getBusinessWorkspace: async () => ({ active: { role: "OWNER", business: { name: "Kantin" } } }),
 } });

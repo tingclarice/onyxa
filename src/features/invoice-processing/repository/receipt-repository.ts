@@ -113,12 +113,19 @@ export async function createSavedReceipt(
     createdByMemberId: string;
     supplierId: string;
     supplierName: string;
+    receiptNumber: string | null;
     receiptDate: string;
+    dueDate: string | null;
     total: number;
     discount: number;
+    tax: number;
+    shippingFee: number;
+    serviceFee: number;
+    notes: string | null;
     overallConfidence: number;
     imageUrl: string | null;
     confirmedAt: Date;
+    paidAt: Date | null;
     lines: (ReceiptLineToSave & { itemId: string })[];
   },
   db: DatabaseClient = getPrisma(),
@@ -131,14 +138,21 @@ export async function createSavedReceipt(
       createdByMemberId: receipt.createdByMemberId,
       supplierId: receipt.supplierId,
       supplierName: receipt.supplierName,
+      receiptNumber: receipt.receiptNumber,
       // Receipt dates are calendar days (YYYY-MM-DD), stored as a DATE column.
       receiptDate,
+      dueDate: receipt.dueDate ? new Date(`${receipt.dueDate}T00:00:00.000Z`) : null,
       status: "SAVED",
       total: receipt.total,
       discount: receipt.discount,
+      tax: receipt.tax,
+      shippingFee: receipt.shippingFee,
+      serviceFee: receipt.serviceFee,
+      notes: receipt.notes,
       overallConfidence: receipt.overallConfidence,
       imageUrl: receipt.imageUrl,
       confirmedAt: receipt.confirmedAt,
+      paidAt: receipt.paidAt,
     },
     select: { id: true },
   });
@@ -162,6 +176,7 @@ export async function createSavedReceipt(
       lineTotal: line.lineTotal,
       discount: line.discount,
       confidence: line.confidence,
+      expenseCategory: line.expenseCategory ?? null,
       baseQuantity: line.baseQuantity,
       baseUnit: line.baseUnit,
     })),

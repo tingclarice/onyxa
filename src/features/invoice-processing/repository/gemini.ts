@@ -12,6 +12,7 @@ const receiptJsonSchema = {
   type: "object",
   properties: {
     supplier_name: { type: "string" },
+    receipt_number: { type: "string", description: "Invoice/receipt number or empty when absent" },
     date: { type: "string", description: "YYYY-MM-DD or empty when unreadable" },
     items: {
       type: "array",
@@ -48,21 +49,28 @@ const receiptJsonSchema = {
     },
     total: { type: "number" },
     discount: { type: "number" },
+    tax: { type: "number" },
+    shipping_fee: { type: "number" },
+    service_fee: { type: "number" },
     overall_confidence: { type: "number" },
   },
   required: [
     "supplier_name",
+    "receipt_number",
     "date",
     "items",
     "total",
     "discount",
+    "tax",
+    "shipping_fee",
+    "service_fee",
     "overall_confidence",
   ],
   additionalProperties: false,
 };
 
 const extractionInstructions = `Extract the visible contents of this Indonesian supplier receipt.
-For each item copy the pre-discount unit price and gross line amount when printed. If the printed line total already includes its discount, copy it and set line_total_is_net to true; otherwise use false. Copy its positive monetary discount for the entire line into item.discount. At receipt level copy only an additional order-wide discount into discount, excluding summaries of discounts already assigned to items. Use 0 for an absent or unclear discount. Never treat a percentage as a monetary amount or a discount as a separate purchase. Copy the final amount payable into total.
+For each item copy the pre-discount unit price and gross line amount when printed. If the printed line total already includes its discount, copy it and set line_total_is_net to true; otherwise use false. Copy its positive monetary discount for the entire line into item.discount. At receipt level copy only an additional order-wide discount into discount, excluding summaries of discounts already assigned to items. Copy any printed receipt/invoice number into receipt_number (or "" if absent). Copy printed tax (PPN, PB1, pajak) into tax, delivery/shipping charge (ongkir, pengiriman, ekspedisi) into shipping_fee, and service/handling/admin/order fee (biaya layanan, admin, pemesanan, aplikasi) into service_fee. Use 0 for any absent or unclear discount, tax, or fee. Never treat a percentage as a monetary amount or a discount/tax/fee as a separate purchase. Copy the final amount payable into total.
 Return exactly the fields in the supplied JSON schema. Copy only values that are visible; do not infer, calculate, or fill missing receipt values from context. Never calculate an item quantity, unit price, line total, or receipt total from other fields.
 Use YYYY-MM-DD for a clearly readable date, otherwise use an empty string. Use "Tidak terbaca" for an unreadable supplier or item name. Use 0 for an unknown quantity, unit price, line total, or receipt total; use "Tidak diketahui" for an unknown unit; use null for matched_item when no catalog entry fits. If no item can be read, return one placeholder item with raw_name "Tidak terbaca", qty 0, unit "Tidak diketahui", unit_price 0, line_total 0, confidence 0, and matched_item null.
 Preserve raw_name exactly as printed. For catalog identification only, interpret Indonesian grocery abbreviations and recognizable brands. Identify product_name (generic Indonesian product type including distinguishing variant), and brand separately. Never invent a brand. When identity is unclear leave unknown fields empty and reduce confidence. If an equivalent generic catalog name exists, use its spelling for product_name. If only a branded entry exists, use the corresponding product type without its brand. Do not change the product type to force a match.

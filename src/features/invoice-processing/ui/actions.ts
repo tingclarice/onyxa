@@ -11,13 +11,16 @@ import type {
 import { ReceiptDiscountError, ReceiptDraftError, ScanReceiptError } from "../types/scan";
 import {
   TransactionError,
+  UpdateTransactionInputSchema,
   UpdateTransactionSupplierInputSchema,
   type PayTransactionResult,
   type UpdateTransactionSupplierResult,
 } from "../types/transactions";
 import { confirmReceipt, deleteScanDraft, extractAndStoreDraft } from "../services/receipt-draft-service";
 import {
+  deleteBusinessTransaction,
   payBusinessTransaction,
+  updateBusinessTransaction,
   updateBusinessTransactionSupplier,
 } from "../services/transaction-service";
 
@@ -203,4 +206,60 @@ export async function updateTransactionSupplierAction(
   revalidatePath("/barang");
   revalidatePath("/beranda");
   return { ok: true, supplierName: updated.supplierName };
+}
+
+export async function updateTransactionAction(
+  receiptId: unknown,
+  input: unknown,
+): Promise<PayTransactionResult> {
+  await requireUser();
+  const { membership } = await requireActiveBusiness();
+
+  let id: string;
+  try {
+    id = z.uuid().parse(receiptId);
+    const parsed = UpdateTransactionInputSchema.parse(input);
+    await updateBusinessTransaction(membership.businessId, id, parsed);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return { ok: false, message: error.issues[0]?.message ?? "Periksa data nota." };
+    }
+    if (error instanceof TransactionError) {
+      return { ok: false, message: error.message };
+    }
+    console.error("[receipt] update failed");
+    return { ok: false, message: "Nota belum bisa diperbarui. Coba lagi." };
+  }
+
+  revalidatePath("/transaksi");
+  revalidatePath(`/transaksi/${id}`);
+  revalidatePath("/beranda");
+  return { ok: true };
+}
+
+export async function deleteTransactionAction(
+  receiptId: unknown,
+): Promise<PayTransactionResult> {
+  await requireUser();
+  const { membership } = await requireActiveBusiness();
+
+  let id: string;
+  try {
+    id = z.uuid().parse(receiptId);
+    await deleteBusinessTransaction(membership.businessId, id);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return { ok: false, message: "ID nota tidak valid." };
+    }
+    if (error instanceof TransactionError) {
+      return { ok: false, message: error.message };
+    }
+    console.error("[receipt] delete failed");
+    return { ok: false, message: "Nota belum bisa dihapus. Coba lagi." };
+  }
+
+  revalidatePath("/transaksi");
+  revalidatePath("/barang");
+  revalidatePath("/beranda");
+  return { ok: true };
 }

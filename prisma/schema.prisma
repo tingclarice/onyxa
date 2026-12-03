@@ -214,10 +214,16 @@ model Receipt {
   createdByMemberId String        @db.Uuid
   supplierId        String?       @db.Uuid
   supplierName      String
+  receiptNumber     String?
   receiptDate       DateTime      @db.Date
+  dueDate           DateTime?     @db.Date
   status            ReceiptStatus @default(NEEDS_REVIEW)
   total             Decimal       @db.Decimal(18, 2)
   discount          Decimal       @default(0) @db.Decimal(18, 2)
+  tax               Decimal       @default(0) @db.Decimal(18, 2)
+  shippingFee       Decimal       @default(0) @db.Decimal(18, 2)
+  serviceFee        Decimal       @default(0) @db.Decimal(18, 2)
+  notes             String?
   overallConfidence Decimal?      @db.Decimal(4, 3)
   imageUrl          String?
   imageSha256       String?       @db.Char(64)

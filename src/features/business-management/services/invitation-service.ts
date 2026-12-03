@@ -27,18 +27,19 @@ import {
   markInvitationAccepted,
   markInvitationRevoked,
 } from "../repository/invitation-repository";
+import { sendInvitationEmail } from "../repository/invitation-mailer";
 
 /**
  * Owner invites someone by email. The invitation appears in that person's
- * inbox (now, or after they sign up with that email).
+ * inbox (now, or after they sign up with that email) and sends an email via SMTP.
  */
 export async function inviteMember(
   actor: Actor,
   businessId: string,
   invitedEmail: string,
   now: Date = new Date(),
-): Promise<void> {
-  await runInTransaction(async (db) => {
+): Promise<{ emailSent: boolean }> {
+  const { invitation, businessName } = await runInTransaction(async (db) => {
     // 1. Only an owner may invite.
     const ownMembership = await findMembership(businessId, actor.id, db);
     const owner = checkIsOwner(ownMembership, actor, businessId);
@@ -56,9 +57,22 @@ export async function inviteMember(
     checkCanInviteEmail(actor, invitedEmail, existingMember, openInvitations, now);
 
     // 3. Save the invitation.
-    const invitation = buildNewInvitation(businessId, owner, invitedEmail, now);
-    await createInvitation(invitation, db);
+    const nextInvitation = buildNewInvitation(businessId, owner, invitedEmail, now);
+    await createInvitation(nextInvitation, db);
+    return {
+      invitation: nextInvitation,
+      businessName: owner.business?.name || "Onyxa",
+    };
   });
+
+  const mailResult = await sendInvitationEmail({
+    recipientEmail: invitation.email,
+    businessName,
+    inviterLabel: actor.email || "Pemilik usaha",
+    expiresAt: invitation.expiresAt,
+  });
+
+  return { emailSent: mailResult.sent };
 }
 
 /**

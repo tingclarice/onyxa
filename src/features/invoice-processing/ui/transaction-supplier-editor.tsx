@@ -34,6 +34,7 @@ export function TransactionSupplierEditor({
           type="button"
           variant="outline"
           size="sm"
+          aria-label="Edit pemasok"
           onClick={() => {
             setDraftName(supplierName);
             setError(null);

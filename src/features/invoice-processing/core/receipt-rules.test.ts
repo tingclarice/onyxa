@@ -3,6 +3,9 @@ import { test } from "node:test";
 import type { ScanReceipt } from "../types/scan";
 import { getReceiptImageProblem } from "./receipt-image-rules";
 import {
+  calculateAmountPercent,
+  calculatePercentAmount,
+  calculateReceiptTotal,
   countFieldsNeedingReview,
   createEmptyReceiptItem,
   hasTotalMismatch,
@@ -93,4 +96,26 @@ test("validateDraftReceiptItem checks required fields and line discounts", () =>
   assert.ok(badQtyErrors.discount);
 
   assert.deepEqual(validateDraftReceiptItem(item), {});
+});
+
+test("calculateReceiptTotal includes tax, shipping_fee, and service_fee and clears mismatch", () => {
+  const total = calculateReceiptTotal(receipt.items, 5000, {
+    tax: 8250,
+    shipping_fee: 10000,
+    service_fee: 2000,
+  });
+  assert.equal(total, 95250);
+  assert.equal(
+    hasTotalMismatch({
+      ...receipt,
+      discount: 5000,
+      tax: 8250,
+      shipping_fee: 10000,
+      service_fee: 2000,
+      total: 95250,
+    }),
+    false,
+  );
+  assert.equal(calculatePercentAmount(75000, 11), 8250);
+  assert.equal(calculateAmountPercent(75000, 8250), 11);
 });

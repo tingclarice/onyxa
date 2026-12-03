@@ -12,12 +12,19 @@ export interface SavedReceiptRecord {
   createdByMemberId: string;
   supplierId: string;
   supplierName: string;
+  receiptNumber: string | null;
   receiptDate: string;
+  dueDate: string | null;
   total: number;
   discount: number;
+  tax: number;
+  shippingFee: number;
+  serviceFee: number;
+  notes: string | null;
   overallConfidence: number;
   imageUrl: string | null;
   confirmedAt: Date;
+  paidAt: Date | null;
   lines: (ReceiptLineToSave & { itemId: string })[];
 }
 

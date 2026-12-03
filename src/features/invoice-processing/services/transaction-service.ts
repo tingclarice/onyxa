@@ -1,12 +1,18 @@
 import { runInTransaction } from "@/lib/database-transaction";
 import { normalizeNameKey } from "../core/receipt-line-rules";
 import {
+  deleteReceiptForBusiness,
   findTransactionForBusiness,
   listReceiptsForBusiness,
   markReceiptPaidForBusiness,
+  updateReceiptForBusiness,
   updateReceiptSupplierForBusiness,
 } from "../repository/receipt-transaction-repository";
-import { TransactionError } from "../types/transactions";
+import {
+  TransactionError,
+  UpdateTransactionInputSchema,
+  type UpdateTransactionInput,
+} from "../types/transactions";
 
 export async function getBusinessTransactions(businessId: string) {
   return listReceiptsForBusiness(businessId);
@@ -44,4 +50,26 @@ export async function updateBusinessTransactionSupplier(
     throw new TransactionError("Nota tidak ditemukan.");
   }
   return updated;
+}
+
+export async function updateBusinessTransaction(
+  businessId: string,
+  id: string,
+  input: UpdateTransactionInput,
+  now: Date = new Date(),
+) {
+  const validated = UpdateTransactionInputSchema.parse(input);
+  const outcome = await updateReceiptForBusiness(businessId, id, validated, now);
+  if (outcome === "not-found") {
+    throw new TransactionError("Nota tidak ditemukan.");
+  }
+}
+
+export async function deleteBusinessTransaction(businessId: string, id: string) {
+  const outcome = await runInTransaction((db) =>
+    deleteReceiptForBusiness(businessId, id, db),
+  );
+  if (outcome === "not-found") {
+    throw new TransactionError("Nota tidak ditemukan.");
+  }
 }

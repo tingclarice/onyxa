@@ -26,7 +26,7 @@ import {
   calculateReceiptTotal,
   getLineDiscountError,
   getReceiptDiscountError,
-  hasDiscount,
+  hasReceiptAdjustments,
   sumLineTotals,
 } from "../core/receipt-review-rules";
 
@@ -119,20 +119,35 @@ export async function saveReceiptInTransaction(
       baseQuantity,
       baseUnit: baseQuantity === null ? null : item.baseUnit,
       currentStockBefore,
+      expenseCategory: line.expense_category ?? null,
     });
   }
 
   // 4. The receipt itself.
+  const charges = {
+    tax: receipt.tax ?? 0,
+    shipping_fee: receipt.shipping_fee ?? 0,
+    service_fee: receipt.service_fee ?? 0,
+  };
   const receiptId = await transaction.createSavedReceipt({
     createdByMemberId: saver.memberId,
     supplierId,
     supplierName,
+    receiptNumber: receipt.receipt_number?.trim() || null,
     receiptDate: receipt.date,
-    total: hasDiscount(receipt) ? calculateReceiptTotal(receipt.items, receipt.discount) : receipt.total,
+    dueDate: receipt.due_date?.trim() || null,
+    total: hasReceiptAdjustments(receipt)
+      ? calculateReceiptTotal(receipt.items, receipt.discount, charges)
+      : receipt.total,
     discount: receipt.discount ?? 0,
+    tax: charges.tax,
+    shippingFee: charges.shipping_fee,
+    serviceFee: charges.service_fee,
+    notes: receipt.notes?.trim() || null,
     overallConfidence: receipt.overall_confidence,
     imageUrl: imageUrl ?? null,
     confirmedAt: now,
+    paidAt: receipt.is_paid ? now : null,
     lines,
   });
 

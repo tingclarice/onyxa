@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +21,11 @@ export function InfoTooltip({ label, text, className }: InfoTooltipProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   const [openByClick, setOpenByClick] = useState(false);
   const [hovered, setHovered] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+  const [coords, setCoords] = useState<{
+    top: number;
+    left: number;
+    placement: "top" | "bottom";
+  } | null>(null);
 
   const isOpen = openByClick || hovered;
 
@@ -38,8 +43,9 @@ export function InfoTooltip({ label, text, className }: InfoTooltipProps) {
         margin,
         Math.min(centeredLeft, window.innerWidth - width - margin),
       );
-      const top = rect.bottom + 8;
-      setCoords({ top, left });
+      const showAbove = rect.top > 130;
+      const top = showAbove ? rect.top - 8 : rect.bottom + 8;
+      setCoords({ top, left, placement: showAbove ? "top" : "bottom" });
     }
 
     updatePosition();
@@ -99,17 +105,24 @@ export function InfoTooltip({ label, text, className }: InfoTooltipProps) {
         <Info aria-hidden="true" className="size-3.5" />
       </button>
 
-      {isOpen && coords && (
-        <div
-          ref={popoverRef}
-          id={tooltipId}
-          role="tooltip"
-          style={{ top: coords.top, left: coords.left }}
-          className="fixed z-50 w-64 rounded-lg border bg-popover px-3 py-2 text-left text-xs leading-relaxed font-normal whitespace-normal text-popover-foreground shadow-md"
-        >
-          {text}
-        </div>
-      )}
+      {isOpen &&
+        coords &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            id={tooltipId}
+            role="tooltip"
+            style={{ top: coords.top, left: coords.left }}
+            className={cn(
+              "fixed z-[9999] w-64 rounded-lg border bg-popover px-3 py-2 text-left text-xs leading-relaxed font-normal whitespace-normal text-popover-foreground shadow-lg",
+              coords.placement === "top" && "-translate-y-full",
+            )}
+          >
+            {text}
+          </div>,
+          document.body,
+        )}
     </span>
   );
 }
