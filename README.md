@@ -3,8 +3,8 @@
 Scan-first purchasing and expense tracker for Indonesian small businesses (UMKM).
 
 Staff photograph a supplier receipt. The app uploads the image to Cloudinary,
-uses Gemini to extract a draft, and opens it in an editable review flow. Opening
-the review screen can also start with a blank manual entry.
+uses Gemini to extract a draft with catalog matching, and opens it in an editable
+review flow. Manual transaction entry is also available from `/transaksi` (`Tambah transaksi`).
 
 ## Task Distribution
 
@@ -15,72 +15,59 @@ the review screen can also start with a blank manual entry.
 | Eileen | Procurement Pricing | Track changes in supplier prices over time. |
 
 ## Features
-- **Receipt scanner**: Cloudinary photo upload, Gemini receipt extraction, editable review, and saving reviewed receipts (supplier, items, quantities) to PostgreSQL
-- **Price change alerts**: flags when a supplier raises the unit price of an item
-- **Slow-moving detector** (`inventory-intelligence`): learns each item's burn rate (EMA of quantity ÷ days until the next purchase) from saved receipts and marks it **Melambat** when restocking is later than expected plus the owner's grace % (Pengaturan, default 20%). Shows the burn-rate drop % and the restock delay on /barang and on the home-screen warning card ("Semua aman" when nothing is slowing). Run `pnpm test:inventory`.
-- **Expense categories**: raw materials (COGS), operating costs (OPEX), and assets (CapEx)
+- **Receipt scanner (`invoice-processing`)**: Cloudinary photo upload + live camera (`LiveCameraModal`), Gemini AI extraction (`gemini-3.5-flash` with active catalog matching and `gemini-3.8-flash` fallback), editable review (`SupplierPicker`, `CatalogItemPicker`, `CategoryPicker` for `Item.category`, inline `current_stock_before`), manual entry from `/transaksi` (`/scan/review?mode=manual`), and full transaction edit/delete & payment tracking on `/transaksi/[id]`.
+- **Price change alerts (`procurement-pricing`)**: Normalizes purchase unit prices to each item's `baseUnit` (`KG`, `LITER`, `PCS`), compares each purchase against the immediately preceding purchase (`CRITICAL` / `WARNING` / `PRICE_DROP` / `NORMAL`), compares suppliers per item, and plots purchase price trends on `/barang/[id]`.
+- **Inventory intelligence & Stock Opname (`inventory-intelligence`)**: Unified 30-day Segment-Chain speedflow with store-wide FSN classification (`Cepat`, `Normal`, `Lambat`, `Stok mati`, `Stok habis`, `Perlu hitung`, `Barang baru`), configurable slow-moving day threshold (`slowMovingDohDays`, default 14 days) per business in `/pengaturan`, Stock Opname audit reconciliation & 24-hour cooldown (`/barang/[id]`), and interactive Harian / Mingguan / Bulanan moving-speed line chart. Run `pnpm test:inventory`.
+- **Business finance & reporting (`business-finance`)**: `/beranda` BI dashboard (date period filter, cash/QRIS summary cards, cash-flow chart, income & item-category composition charts, movement ranking), `/pemasukan` daily cash/QRIS settlements, and Excel (`.xlsx`), PDF (`.pdf`), and SMTP email report export.
 
 ## Tech stack
-Next.js, TypeScript, Tailwind CSS, shadcn/ui, Prisma, PostgreSQL, NextAuth/Auth.js,
-Google Gen AI SDK
+Next.js, TypeScript, Tailwind CSS, shadcn/ui, Prisma, PostgreSQL, Supabase (Auth & PostgREST),
+Cloudinary, Google Gen AI SDK, Recharts, ExcelJS, jsPDF, Nodemailer
 
-
-
-###  Progress: 
-| Modul / Fitur Utama | Status | 
-| :--- | :--- | :---: |
+### Progress:
+| Modul / Fitur Utama | Status |
+| :--- | :---: |
 | **1. Authentication & Session (`auth`)** | 100% |
-<!-- | **2. Business, Onboarding & Team Invitations (`business-management`)** | 100% | -->
-| **3. Receipt Upload & AI OCR Extraction (`invoice-processing`)** | 90% |
-| **4. Inventory Burn-Rate & Slow-Moving Detection (`inventory-intelligence`)** | 90% |
-| **5. Procurement Pricing / EMA & Price Variance (`procurement-pricing`)** | 90% |
-| **6. Riwayat Transaksi & Pengaturan (`/transaksi`, `/pengaturan`)** | 50% |
+| **2. Business, Onboarding & Team Invitations (`business-management`)** | 100% |
+| **3. Receipt Upload, OCR & Transaction Management (`invoice-processing`)** | 100% |
+| **4. Segment-Chain Speedflow, FSN & Stock Opname (`inventory-intelligence`)** | 100% |
+| **5. Procurement Pricing & Supplier Comparison (`procurement-pricing`)** | 100% |
+| **6. Business Finance Dashboard, Settlements & Report Export (`business-finance`)** | 100% |
 
 ---
 
-### Summary of Updates 
+### Summary of Updates
 
-1. **Integrasi Database Cloud Supabase via HTTPS ([`src/lib/prisma.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/lib/prisma.ts))**
-   - Menghubungkan aplikasi langsung ke Supabase (`SUPABASE_URL` + `SUPABASE_SECRET_KEY`) lewat REST API PostgREST tanpa butuh koneksi TCP/password DB manual.
-   - Mengaktifkan `AUTH_SECRET` di [`.env`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/.env) sehingga registrasi (`/daftar`), login (`/masuk`), buat usaha, dan simpan nota langsung masuk ke tabel Supabase.
-   - Gunakan `DATABASE_URL` di server untuk migrasi Prisma, penyimpanan draf scan privat, dan persetujuan draf dalam satu transaksi PostgreSQL.
+1. **Integrasi Autentikasi & Database Cloud Supabase ([`src/lib/prisma.ts`](src/lib/prisma.ts), [`src/features/auth/ui/session.ts`](src/features/auth/ui/session.ts))**
+   - Autentikasi menggunakan Supabase Auth (`/daftar`, `/masuk`, `/auth/callback`) dan sinkronisasi profil pengguna ke database.
+   - Menghubungkan query aplikasi ke Supabase (`SUPABASE_URL` + `SUPABASE_SECRET_KEY`) lewat REST API PostgREST, serta menggunakan `DATABASE_URL` untuk migrasi Prisma dan transaksi PostgreSQL atomik (simpan nota, stock opname, dan manajemen usaha).
 
-2. **Integrasi Cloudinary, Live Camera & Gemini AI OCR (`/scan` & `/scan/review`)**
-   - Menggunakan **`gemini-3.5-flash`** sebagai model utama (dengan auto-fallback ke `gemini-3.8-flash` & timeout 25 detik) di [`gemini.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/invoice-processing/repository/gemini.ts) untuk ekstraksi JSON terstruktur yang cepat dan akurat.
-   - Menambahkan **Live Camera Viewfinder (`LiveCameraModal`)** di [`receipt-scanner.tsx`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/invoice-processing/ui/receipt-scanner.tsx) pada tombol *"Ambil foto"* (mendukung webcam desktop & kamera HP, ganti kamera depan/belakang).
-   - Mempercepat proses scan lewat **parallel upload Cloudinary + Gemini OCR** (`uploadAndScanReceiptAction` di [`actions.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/invoice-processing/ui/actions.ts)) dan batas resolusi native `2048px` @ `92%` di [`use-scan-receipt.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/invoice-processing/ui/use-scan-receipt.ts) tanpa menurunkan kualitas OCR.
-   - Menambahkan perhitungan otomatis **`Harga satuan = Jumlah harga / Jumlah`** di [`receipt-review-rules.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/invoice-processing/core/receipt-review-rules.ts), [`receipt-scan-service.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/invoice-processing/services/receipt-scan-service.ts), dan sinkronisasi real-time di [`receipt-review-form.tsx`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/invoice-processing/ui/receipt-review-form.tsx).
-   - Menambahkan mode **Catat manual (tanpa nota)** (`/scan/review?mode=manual`) beserta tombol pintas di `/beranda` dan `/scan`.
+2. **Integrasi Cloudinary, Live Camera, Gemini AI OCR & Manajemen Transaksi (`/scan`, `/scan/review`, `/transaksi`)**
+   - Menggunakan **`gemini-3.5-flash`** sebagai model utama (dengan fallback ke `gemini-3.8-flash` & timeout 25 detik) di [`gemini.ts`](src/features/invoice-processing/repository/gemini.ts) yang turut menerima katalog aktif item & alias bisnis agar `matched_item` terisi otomatis.
+   - Menambahkan **Live Camera Viewfinder (`LiveCameraModal`)** di [`receipt-scanner.tsx`](src/features/invoice-processing/ui/receipt-scanner.tsx) pada tombol *"Ambil foto"* serta badge jumlah draf aktif pada tombol *"Scan nota"* di `/transaksi`.
+   - Mempercepat scan lewat **parallel upload Cloudinary + Gemini OCR** (`uploadAndScanReceiptAction` di [`actions.ts`](src/features/invoice-processing/ui/actions.ts)) dan resize gambar di [`use-scan-receipt.ts`](src/features/invoice-processing/ui/use-scan-receipt.ts).
+   - Menambahkan perhitungan otomatis **`Harga satuan = Jumlah harga / Jumlah`**, biaya tambahan nota (pajak, ongkos kirim, biaya layanan), nomor nota, catatan, jatuh tempo, `SupplierPicker`, `CatalogItemPicker`, dan `CategoryPicker` (menyimpan kategori ke `Item.category`) di [`receipt-review-form.tsx`](src/features/invoice-processing/ui/receipt-review-form.tsx) serta edit/hapus/status bayar nota di [`transaction-detail-controls.tsx`](src/features/invoice-processing/ui/transaction-detail-controls.tsx).
 
-3. **Membangun Modul Procurement Pricing / Supplier Price Fluctuation (`src/features/procurement-pricing/`)**
-   - **Core Math Engine ([`ppv-rules.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/procurement-pricing/core/ppv-rules.ts) & [`ppv-rules.test.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/procurement-pricing/core/ppv-rules.test.ts))**:
-     - Normalisasi harga satuan ke `baseUnit` (`KG`, `LITER`, `PCS`).
-     - Perhitungan *Exponential Moving Average* ($\text{EMA}, \alpha = 0.25$).
-     - Deteksi *Purchase Price Variance* (PPV %) terhadap baseline EMA sebelumnya (`CRITICAL` $\ge 10\%$, `WARNING` $\ge 5\%$, `PRICE_DROP` $\le -5\%$, `NORMAL`).
-     - Perbandingan harga antar-supplier & rekomendasi substitusi supplier termurah.
-   - **Data & Service Layer ([`price-history-repository.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/procurement-pricing/repository/price-history-repository.ts), [`pricing-service.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/procurement-pricing/services/pricing-service.ts), [`server.ts`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/procurement-pricing/server.ts))**:
-     - Membaca riwayat `ReceiptLine` dari nota berstatus `SAVED` dan menghitung metrik PPV per barang & per usaha.
-   - **UI Integration**:
-     - **Dashboard ([`/beranda`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/app/(authenticated)/beranda/page.tsx))**: Menampilkan kartu peringatan kenaikan harga supplier ([`PriceFluctuationAlertCard`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/procurement-pricing/ui/price-fluctuation-alert-card.tsx)).
-     - **Daftar Barang ([`/barang`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/app/(authenticated)/barang/page.tsx))**: Menampilkan badge fluktuasi harga ([`PriceVarianceBadge`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/procurement-pricing/ui/price-variance-badge.tsx)), baseline EMA, dan info supplier alternatif yang lebih hemat.
-     - **Detail Barang ([`/barang/[id]`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/app/(authenticated)/barang/%5Bid%5D/page.tsx))**: Menampilkan grafik tren **Harga Aktual vs. Baseline EMA** lengkap dengan label sumbu harga (Y), sumbu tanggal (X), tooltip detail per titik, tabel riwayat varians PPV, dan kartu **Perbandingan Harga Supplier** ([`ItemPriceAnalysis`](file:///c:/Users/Asus/CODE/UC/Sem%205/Cloud%20Computing/onyxa/src/features/procurement-pricing/ui/item-price-analysis.tsx)).
+3. **Modul Procurement Pricing / Supplier Price Fluctuation ([`src/features/procurement-pricing/`](src/features/procurement-pricing/core/ppv-rules.ts))**
+   - **Core Engine ([`ppv-rules.ts`](src/features/procurement-pricing/core/ppv-rules.ts) & [`ppv-rules.test.ts`](src/features/procurement-pricing/core/ppv-rules.test.ts))**: Normalisasi harga satuan ke `baseUnit` (`KG`, `LITER`, `PCS`), perhitungan persentase perubahan harga dengan membandingkan setiap pembelian terhadap **harga pembelian sebelumnya** (`previousUnitPrice`), klasifikasi status (`CRITICAL`, `WARNING`, `PRICE_DROP`, `NORMAL`), serta perbandingan harga antar-pemasok.
+   - **UI**: Badge & kartu ringkasan di [`/barang`](src/app/%28authenticated%29/barang/page.tsx) (menampilkan `-` bila data kurang dari 2 pembelian), serta grafik tren harga Recharts ([`PriceTrendChart`](src/features/procurement-pricing/ui/price-trend-chart.tsx)), tabel riwayat pembelian, dan perbandingan harga pemasok di [`/barang/[id]`](src/app/%28authenticated%29/barang/%5Bid%5D/page.tsx).
+
+4. **Modul Inventory Intelligence, Segment-Chain Speedflow & Stock Opname ([`src/features/inventory-intelligence/`](src/features/inventory-intelligence/core/speedflow-rules.ts))**
+   - **Segment-Chain & FSN Engine ([`speedflow-rules.ts`](src/features/inventory-intelligence/core/speedflow-rules.ts))**: Replay kronologis `RESTOCK` & `UPDATE_STOCK` (termasuk input sisa stok inline saat review nota), batas aman `days > 0` agar restock di hari yang sama tanpa interval multi-hari tidak falsely ditandai `DEAD_STOCK`, serta klasifikasi FSN (`FAST_MOVING`, `NORMAL`, `SLOW_MOVING`, `DEAD_STOCK`, `OUT_OF_STOCK`, `NEEDS_COUNT`, `NEW_ITEM`).
+   - **Stock Opname & Pengaturan Ambang Batas**: Rekonsiliasi opname antar-anchor (keluar aktual & HPP aktual) dengan cooldown 24 jam di `/barang/[id]`, ambang batas stok lambat `slowMovingDohDays` (default `14` hari) yang dapat diatur per usaha di `/pengaturan`, dan line chart kecepatan jual ([`MovingSpeedChart`](src/features/inventory-intelligence/ui/moving-speed-chart.tsx)) dengan filter `Harian`, `Mingguan`, dan `Bulanan`.
+
+5. **Modul Business Finance & Ekspor Laporan ([`src/features/business-finance/`](src/features/business-finance/services/finance-service.ts))**
+   - **Dashboard ([`/beranda`](src/app/%28authenticated%29/beranda/page.tsx))**: Ringkasan pemasukan & pengeluaran, filter rentang tanggal (`DashboardPeriodFilter`), grafik arus kas ([`CashFlowChart`](src/features/business-finance/ui/daily-chart.tsx)), komposisi pemasukan & pengeluaran per kategori barang (`Item.category`), serta peringkat pergerakan barang ([`SpeedflowMovementRanking`](src/features/inventory-intelligence/ui/speedflow-movement-ranking.tsx)).
+   - **Setoran & Ekspor Laporan**: Pencatatan setoran kas/QRIS di [`/pemasukan`](src/app/%28authenticated%29/pemasukan/page.tsx) serta ekspor laporan Excel (`.xlsx`), PDF (`.pdf`), dan kirim laporan via email SMTP ([`ReportExportControls`](src/features/business-finance/ui/report-export-controls.tsx)).
 
 ---
 
-###  Done vs.  To-Do 
-
-####  Done 
-- [x] Autentikasi akun (Daftar, Masuk, Keluar) & proteksi halaman.
-- [x] Pembuatan usaha (Onboarding), pemilihan usaha aktif, dan undangan anggota tim (Inbox).
-- [x] Upload foto nota ke Cloudinary, live camera viewfinder (*Ambil foto*), dan ekstraksi cepat dengan Gemini AI (`gemini-3.5-flash`).
-- [x] Input pengeluaran manual tanpa nota (`Catat manual`) & perhitungan otomatis `Harga satuan = Jumlah harga / Jumlah`.
-- [x] Review & simpan nota belanja ke database Supabase (otomatis membuat Supplier, Katalog Barang, dan konversi satuan dasar).
-- [x] Deteksi barang melambat (*Slow-Moving / Burn-Rate EMA*) di `/beranda` dan `/barang`.
-- [x] Deteksi kenaikan harga supplier (*Purchase Price Variance / Price EMA*) + grafik tren harga berlabel timeline & tooltip + rekomendasi supplier termurah di `/beranda`, `/barang`, dan `/barang/[id]`.
-
-- [x] Halaman `/transaksi` menampilkan nota usaha aktif dari Supabase.
-- [x] Pemilik dapat menyimpan foto profil usaha melalui Pengaturan.
-
-#### To-Do 
-- [ ] **Pencocokan Katalog Otomatis saat OCR**: Mengirim daftar nama item yang sudah ada di katalog ke prompt Gemini saat scan agar `matched_item` otomatis terisi.
-- [ ] **Deployment & Final Polish**: Deploy ke Cloud Hosting (Vercel / Cloud Run) dan pengujian end-to-end dengan beberapa nota asli.
+### Done
+- [x] Autentikasi akun via Supabase Auth (Daftar, Masuk, Keluar) & proteksi halaman berbasis peran (`OWNER` / `STAFF`).
+- [x] Pembuatan usaha (Onboarding), pemilihan usaha aktif, foto profil usaha, pengaturan ambang batas harga & stok lambat (`slowMovingDohDays`), dan undangan anggota tim (Inbox & email).
+- [x] Upload foto nota ke Cloudinary, live camera viewfinder (*Ambil foto*), ekstraksi Gemini AI (`gemini-3.5-flash` + pencocokan katalog aktif & fallback `gemini-3.8-flash`), serta input manual melalui `/transaksi` (`Tambah transaksi`).
+- [x] Review & simpan nota belanja (Supplier picker, Item picker, Category picker ke `Item.category`, sisa stok inline, diskon/pajak/ongkir/biaya layanan, konversi satuan dasar).
+- [x] Halaman `/transaksi` & `/transaksi/[id]` untuk melihat riwayat nota, status bayar (lunas / belum dibayar), serta mengedit atau menghapus nota.
+- [x] Segment-Chain speedflow 30 hari, klasifikasi FSN, Stock Opname (audit keluar aktual & HPP), dan line chart kecepatan jual (`Harian` / `Mingguan` / `Bulanan`) di `/barang` dan `/barang/[id]`.
+- [x] Analisis perubahan harga beli dibanding pembelian sebelumnya (`CRITICAL` / `WARNING` / `PRICE_DROP` / `NORMAL`), grafik tren harga (`PriceTrendChart`), dan perbandingan pemasok di `/barang` dan `/barang/[id]`.
+- [x] Dashboard `/beranda` (arus kas, pengeluaran per kategori barang, peringkat kecepatan barang), halaman `/pemasukan`, serta ekspor laporan Excel (`.xlsx`), PDF (`.pdf`), dan email SMTP.
