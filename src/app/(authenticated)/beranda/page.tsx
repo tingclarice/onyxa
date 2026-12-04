@@ -29,7 +29,7 @@ export default async function BerandaPage({ searchParams }: PageProps<"/beranda"
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Beranda</h1>
-            <p className="text-muted-foreground">{active.business.name}{label && ` · ${label}`}</p>
+            <p className="text-muted-foreground">Rentang {label && ` · ${label}`}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {data && (
